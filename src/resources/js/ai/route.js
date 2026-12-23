@@ -29,6 +29,31 @@ function orderedSteps(x, target) {
   return target < x ? leftFirst : rightFirst;
 }
 
+export function walkingRetouchFrame(player, path, step, due) {
+  let x = clampPlayerX(player, player.x + 6 * step);
+  let outside = false;
+  const landingX = path[path.length - 1].x;
+  for (let t = 1; t < path.length; t++) {
+    const point = path[t - 1];
+    const y = playerYpredictNow(player, t);
+    const inHeight = within(y, point.y);
+    if (
+      t === due &&
+      outside &&
+      inHeight &&
+      within(clampPlayerX(player, x + 6 * Math.sign(point.x - x)), point.x)
+    )
+      return t;
+    const target = t < due ? player.attack.secondTargetX : landingX;
+    const move = orderedSteps(x, target)[0];
+    x = clampPlayerX(player, x + move * 6);
+    const inside = inHeight && within(x, point.x);
+    if (outside && inside) return t;
+    outside = !inside;
+  }
+  return 0;
+}
+
 const flatDelay = EARLY_SMASH_VELOCITY - JUMP_SPEED;
 
 function crossesNet(player, point, direction) {

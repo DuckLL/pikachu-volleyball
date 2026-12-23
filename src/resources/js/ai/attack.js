@@ -1,5 +1,5 @@
-import { viableSetFinish } from './setup.js';
-import { findRoute } from './route.js';
+import { planTouch, viableSetFinish } from './setup.js';
+import { findRoute, walkingRetouchFrame } from './route.js';
 import { true_rand } from '../rand.js';
 import { capability, delay } from '../ui.js';
 import {
@@ -16,6 +16,7 @@ import {
   inAntiBlockZone,
   canblockOtherPlayer,
   canHitX,
+  clampPlayerX,
   canReachX,
   canReturnSmash,
   cantouchOtherPlayer,
@@ -118,7 +119,14 @@ export function planAttack(player, ball, theOtherPlayer, userInput) {
   }
 }
 
-function chooseAirSmash(player, ball, contact, theOtherPlayer, bestScore) {
+function chooseAirSmash(
+  player,
+  ball,
+  contact,
+  theOtherPlayer,
+  bestScore,
+  allowOwnSide = player.state === 2
+) {
   let bestTrajectory;
   if (bestScore > -1 && !(player.state === 1 && player.yVelocity === 16)) {
     for (let direction = 0; direction < 6; direction++) {
@@ -133,7 +141,7 @@ function chooseAirSmash(player, ball, contact, theOtherPlayer, bestScore) {
         continue;
       if (
         (samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x) ||
-          (player.state === 2 && trajectory.length > 20)) &&
+          (allowOwnSide && trajectory.length > 20)) &&
         (trajectory.length < bestScore ||
           (trajectory.length === bestScore &&
             winsSmashTie(theOtherPlayer, trajectory, bestTrajectory, false)))
@@ -147,20 +155,14 @@ function chooseAirSmash(player, ball, contact, theOtherPlayer, bestScore) {
     }
   }
 
-  if (bestScore > -1 && player.state === 2) {
-    let count = 0;
-    for (let direction = 0; direction < 6; direction++) {
-      const trajectory = contact.predict[direction];
-      const landing = trajectory[trajectory.length - 1];
-      if (sameside(player, landing.x)) {
-        count++;
-      }
-    }
-    if (count === 6) {
-      player.attack.framesUntilHit = 0;
-      player.attack.targetX = contact.x;
-      player.attack.direction = 1;
-    }
+  if (
+    allowOwnSide &&
+    bestScore > -1 &&
+    contact.predict.every((path) => sameside(player, path[path.length - 1].x))
+  ) {
+    player.attack.framesUntilHit = 0;
+    player.attack.targetX = contact.x;
+    player.attack.direction = 1;
   }
 }
 
@@ -519,7 +521,7 @@ export function finishRoute(player, ball, opponent, userInput, takeOff) {
     executeFollowUp(player, ball, contact, opponent);
   }
   userInput.powerHit = 1;
-  applyAttackDirection(player, ball, userInput, true);
+  applyAttackDirection(player, ball, opponent, userInput, true);
 }
 
 export function executeAttack(player, ball, theOtherPlayer, userInput) {
@@ -577,7 +579,7 @@ export function executeAttack(player, ball, theOtherPlayer, userInput) {
       }
       player.attack.fancy = false;
     }
-    applyAttackDirection(player, ball, userInput, plannedHit);
+    applyAttackDirection(player, ball, theOtherPlayer, userInput, plannedHit);
   }
 }
 
@@ -841,7 +843,7 @@ function bypassBlock(player, ball, contact, theOtherPlayer, userInput) {
   }
 }
 
-function applyAttackDirection(player, ball, userInput, checkStep) {
+function setSmashInput(player, ball, userInput, checkStep) {
   const { attack } = player;
   const { direction, framesUntilSecondHit, secondJump } = attack;
   userInput.yDirection = Math.floor(Math.abs(direction) / 2) - 1;
@@ -881,4 +883,50 @@ function applyAttackDirection(player, ball, userInput, checkStep) {
   if (attack.route) userInput.xDirection = attack.route.step;
   else if (checkStep && step)
     userInput.xDirection = requiredHitStep(player, ball.x) || step;
+}
+
+function applyAttackDirection(player, ball, opponent, userInput, checkStep) {
+  setSmashInput(player, ball, userInput, checkStep);
+  const { attack } = player;
+  if (
+    !userInput.powerHit ||
+    attack.route ||
+    attack.juke ||
+    attack.secondJump ||
+    attack.framesUntilSecondHit <= 0 ||
+    userInput.yDirection !== 0
+  )
+    return;
+  const contact = ball.path[0];
+  const path = contact.predict[Math.abs(attack.direction)];
+  if (!samesideloss(player, path[path.length - 1].x)) return;
+
+  const first = userInput.xDirection;
+  if (walkingRetouchFrame(player, path, first, attack.framesUntilSecondHit))
+    return;
+  for (const stride of first ? [first, -first] : [0]) {
+    if (
+      Math.abs(clampPlayerX(player, player.x + stride * 6) - ball.x) >
+      PLAYER_HALF_LENGTH
+    )
+      continue;
+    const frame = walkingRetouchFrame(player, path, stride, Infinity);
+    if (frame) {
+      userInput.xDirection = stride;
+      attack.framesUntilSecondHit = frame;
+      return;
+    }
+  }
+
+  attack.framesUntilHit = -1;
+  attack.framesUntilSecondHit = -1;
+  attack.direction = null;
+  userInput.powerHit = 0;
+  planTouch(player, ball, opponent, userInput);
+  if (attack.route) return;
+  chooseAirSmash(player, ball, contact, opponent, Infinity, false);
+  if (attack.direction === null) return;
+  userInput.powerHit = 1;
+  bypassBlock(player, ball, contact, opponent, userInput);
+  setSmashInput(player, ball, userInput, true);
 }

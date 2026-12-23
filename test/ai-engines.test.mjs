@@ -915,6 +915,117 @@ test('separate horizontally on the first rebound, then hold for a soft re-jump t
   assert.equal(ball.yVelocity, -15);
 });
 
+test('wait one more step to separate from an own-side flat smash', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  for (const right of [false, true]) {
+    const game = new LatestPhysics(!right, right);
+    const player = right ? game.player2 : game.player1;
+    const opponent = right ? game.player1 : game.player2;
+    const { ball } = game;
+    Object.assign(player, {
+      x: right ? 350 : 82,
+      y: right ? 108 : 109,
+      yVelocity: right ? 1 : 2,
+      state: 1,
+      cooldown: 16,
+    });
+    Object.assign(opponent, {
+      x: right ? 172 : 260,
+      y: right ? 228 : 199,
+      yVelocity: right ? 16 : 14,
+      state: 1,
+    });
+    Object.assign(ball, {
+      x: right ? 396 : 42,
+      y: right ? 122 : 111,
+      xVelocity: right ? -20 : 20,
+      yVelocity: right ? 15 : 14,
+      frame: 100,
+      isPowerHit: true,
+    });
+
+    advanceAI(game);
+    assert.ok(ball.isPowerHit && player.isCollisionWithBallHappened);
+    assert.equal(ball.xVelocity, right ? -10 : 10);
+    assert.equal(ball.yVelocity, 0);
+    const secondHit = right ? 15 : 14;
+    for (let i = 1; i < secondHit; i++) advanceAI(game);
+    assert.equal(player.isCollisionWithBallHappened, false);
+    advanceAI(game);
+    assert.ok(player.isCollisionWithBallHappened && ball.isPowerHit);
+    assert.equal(ball.xVelocity, right ? -20 : 20);
+    assert.equal(Math.abs(ball.x - player.x), right ? 32 : 22);
+  }
+});
+
+test('use a soft set when a flat smash cannot be touched again', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  for (const right of [false, true]) {
+    const game = new LatestPhysics(!right, right);
+    const player = right ? game.player2 : game.player1;
+    const opponent = right ? game.player1 : game.player2;
+    const { ball } = game;
+    Object.assign(player, {
+      x: right ? 254 : 184,
+      y: 228,
+      yVelocity: 16,
+      state: 1,
+      cooldown: 16,
+    });
+    Object.assign(opponent, {
+      x: right ? 154 : 260,
+      y: 136,
+      yVelocity: -7,
+      state: 1,
+    });
+    Object.assign(ball, {
+      x: right ? 234 : 202,
+      y: right ? 195 : 194,
+      xVelocity: right ? 20 : -20,
+      yVelocity: 32,
+      frame: 100,
+      isPowerHit: true,
+    });
+
+    const set = advanceAI(game)[Number(right)];
+    assert.equal(set.powerHit, 0);
+    assert.ok(player.isCollisionWithBallHappened && !ball.isPowerHit);
+    assert.equal(ball.yVelocity, -33);
+    for (let frame = 0; frame < 18; frame++) advanceAI(game);
+    assert.ok(player.isCollisionWithBallHappened && ball.isPowerHit);
+    assert.equal(ball.xVelocity, right ? -20 : 20);
+    assert.equal(ball.yVelocity, 30);
+  }
+});
+
+test('keep a playable flat rebound for the next soft re-jump', (t) => {
+  setCustomRng(() => 0.5);
+  t.after(() => setCustomRng(null));
+  t.mock.method(Math, 'random', mulberry32(43));
+  const game = new LatestPhysics(true, false);
+  const { player1, player2, ball } = game;
+  player1.x = 184;
+  player2.x = 260;
+  Object.assign(ball, {
+    x: 70,
+    y: 180,
+    xVelocity: -6,
+    yVelocity: -15,
+    frame: 100,
+  });
+
+  for (let i = 0; i < 32; i++) advanceAI(game);
+  assert.ok(player1.isCollisionWithBallHappened && ball.isPowerHit);
+  assert.deepEqual([ball.xVelocity, ball.yVelocity], [20, 0]);
+  advanceAI(game);
+  assert.equal(player1.isCollisionWithBallHappened, false);
+  const jump = advanceAI(game)[0];
+  assert.equal(jump.yDirection, -1);
+  assert.equal(jump.powerHit, 0);
+  assert.ok(player1.isCollisionWithBallHappened && !ball.isPowerHit);
+  assert.deepEqual([ball.xVelocity, ball.yVelocity], [7, -15]);
+});
+
 test('opposite moving smash inputs leave different positions on the same trajectory', () => {
   for (const right of [false, true]) {
     for (const yDirection of [-1, 0, 1]) {
