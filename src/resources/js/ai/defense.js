@@ -1,0 +1,295 @@
+import { capability, delay, defense } from '../ui.js';
+import {
+  GROUND_HALF_WIDTH,
+  PLAYER_HALF_LENGTH,
+  PLAYER_TOUCHING_GROUND_Y_COORD,
+} from './constants.js';
+import {
+  sameside,
+  samesideloss,
+  isBallComingFromBackForPlayer,
+  clampPlayerX,
+  canReachX,
+  cantouchSelf,
+  cantouchOtherPlayer,
+  playerYpredictNow,
+  playerYpredictLoopJump,
+  cancatch,
+  areBallAndExpectedLandingOnSameSideOfPlayer,
+} from './prediction.js';
+
+export function opponentCanChangePath(player, ball, theOtherPlayer) {
+  let mayChange = false;
+  let continuousTouch = true;
+  for (let frame = 0; frame < ball.path.length; frame++) {
+    const copyball = ball.path[frame];
+    if (
+      !sameside(theOtherPlayer, copyball.x) &&
+      cantouchSelf(player, copyball, frame)
+    ) {
+      break;
+    }
+    if (cantouchOtherPlayer(theOtherPlayer, copyball, frame)) {
+      mayChange = true;
+      if (
+        theOtherPlayer.isCollisionWithBallHappened &&
+        theOtherPlayer.state === 2 &&
+        continuousTouch
+      ) {
+        mayChange = false;
+      }
+    } else {
+      continuousTouch = false;
+    }
+  }
+
+  return mayChange;
+}
+
+export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
+  player.cooldown = 0;
+  if (
+    capability.jump &&
+    theOtherPlayer.yVelocity === -10 &&
+    theOtherPlayer.state === 1
+  ) {
+    userInput.yDirection = -1;
+    return GROUND_HALF_WIDTH;
+  }
+
+  const side = player.isPlayer2 ? 1 : -1;
+  const distance = Math.abs(theOtherPlayer.x - GROUND_HALF_WIDTH);
+  if (defense === 0) return GROUND_HALF_WIDTH + side * 108;
+  if (defense === 1)
+    return (GROUND_HALF_WIDTH + side * (54 + distance / 2)) | 0;
+  if (defense === 2) return GROUND_HALF_WIDTH + side * distance;
+
+  let shortestLength = 1000;
+  let targetX = ball.expectedLandingPointX;
+  let shortestDirection = 4;
+
+  let continuousTouch = true;
+  for (let frame = 0; frame < ball.path.length && frame < 32; frame++) {
+    const copyball = ball.path[frame];
+    if (cantouchOtherPlayer(theOtherPlayer, copyball, frame)) {
+      if (
+        theOtherPlayer.isCollisionWithBallHappened &&
+        theOtherPlayer.state === 2 &&
+        continuousTouch
+      ) {
+        continue;
+      }
+      for (let direct = 0; direct < 6; direct++) {
+        const predict = copyball.predict[direct];
+        if (
+          direct > 3 &&
+          predict.length > 3 &&
+          predict[3].yVelocity < 3 &&
+          sameside(theOtherPlayer, predict[1].x)
+        ) {
+          shortestLength = 0;
+          targetX = GROUND_HALF_WIDTH;
+          break;
+        } else {
+          if (sameside(player, predict[predict.length - 1].x)) {
+            if (predict.length < shortestLength) {
+              shortestLength = predict.length;
+              targetX = predict[predict.length - 1].x;
+              shortestDirection = direct;
+            }
+            if (predict.length === shortestLength) {
+              targetX = ((targetX + predict[predict.length - 1].x) / 2) | 0;
+              if (direct === 0 || direct === 3) {
+                shortestDirection = direct;
+              }
+            }
+          }
+        }
+      }
+      if (
+        theOtherPlayer.state > 0 &&
+        !theOtherPlayer.isCollisionWithBallHappened
+      ) {
+        break;
+      }
+    } else {
+      continuousTouch = false;
+    }
+    if (shortestLength === 0) {
+      break;
+    }
+  }
+
+  if (
+    defense === 4 &&
+    Math.abs(targetX - GROUND_HALF_WIDTH) > 44 &&
+    (player.state === 0 ||
+      !(
+        (shortestDirection === 0 || shortestDirection === 3) &&
+        player.yVelocity < 0 &&
+        Math.abs(targetX - GROUND_HALF_WIDTH) >
+          GROUND_HALF_WIDTH - PLAYER_HALF_LENGTH
+      ))
+  ) {
+    targetX = GROUND_HALF_WIDTH + (player.isPlayer2 ? 44 : -44);
+  }
+
+  return targetX;
+}
+
+export function trackBall(player, ball, userInput) {
+  let movementX = player.x;
+  player.cooldown += 1;
+  if (player.cooldown > delay) {
+    movementX = ball.expectedLandingPointX;
+  }
+
+  if (ball.path.length > 24) {
+    movementX =
+      ball.expectedLandingPointX +
+      (player.isPlayer2 ? -6 : 6) * (ball.path.length - 24);
+  }
+  if (
+    player.state > 0 &&
+    player.yVelocity < 17 &&
+    !(player.yVelocity === 16 && player.y === 244) &&
+    !player.isCollisionWithBallHappened
+  ) {
+    for (let frame = 0; frame < ball.path.length; frame++) {
+      const copyball = ball.path[frame];
+      if (
+        canReachX(player, copyball.x, frame + 1) &&
+        Math.abs(playerYpredictNow(player, frame) - copyball.y) <=
+          PLAYER_HALF_LENGTH
+      ) {
+        movementX = copyball.x;
+        break;
+      }
+    }
+  }
+  if (ball.yVelocity > 60 && ball.y < 244 - 32) {
+    movementX = GROUND_HALF_WIDTH;
+    userInput.yDirection = -1;
+  }
+
+  return movementX;
+}
+
+// A new hit needs one full frame outside the previous collision.
+export function releaseDirection(player, ball, plannedDirection) {
+  const { attack } = player;
+  if (
+    !player.isCollisionWithBallHappened ||
+    player.state < 1 ||
+    player.state > 2 ||
+    !canReachX(player, ball.x, 1)
+  ) {
+    return plannedDirection;
+  }
+  const back = player.isPlayer2 ? 1 : -1;
+  const followUp = attack.framesUntilSecondHit >= 0;
+  const due = followUp ? attack.framesUntilSecondHit : attack.framesUntilHit;
+  if (due >= 0) {
+    if (due === 0 || !ball.path[due]) return plannedDirection;
+    const predictY = attack.secondJump
+      ? playerYpredictLoopJump
+      : playerYpredictNow;
+    const before = ball.path[due - 1];
+    const contact = ball.path[due];
+    if (Math.abs(predictY(player, due - 1) - before.y) > PLAYER_HALF_LENGTH) {
+      return plannedDirection;
+    }
+    // Let the approach run until waiting one more frame would miss the release.
+    for (let steps = 0; steps <= due; steps++) {
+      for (const direction of [back, -back]) {
+        const x = clampPlayerX(player, player.x + 6 * steps * direction);
+        if (
+          Math.abs(x - before.x) > PLAYER_HALF_LENGTH &&
+          Math.abs(x - contact.x) <= PLAYER_HALF_LENGTH + 6
+        ) {
+          if (steps === due) return direction;
+          if (followUp && due > 1) return plannedDirection;
+          if (steps === 0) return 0;
+          return plannedDirection === direction ? direction : 0;
+        }
+      }
+    }
+    return plannedDirection;
+  }
+
+  // Keep carrying a ball from behind until the down smash can cross the net,
+  // provided waiting still leaves a chance to separate and hit again.
+  if (
+    ball.xVelocity !== 0 &&
+    isBallComingFromBackForPlayer(player, ball.xVelocity) &&
+    ball.yVelocity < 13 &&
+    ball.path.length > 1
+  ) {
+    const smash = ball.path[1].predict[5];
+    if (smash.length >= 10 || samesideloss(player, smash[smash.length - 1].x)) {
+      const offset = ball.x + back * (PLAYER_HALF_LENGTH - 3) - player.x;
+      const hold = Math.abs(offset) > 3 ? Math.sign(offset) : 0;
+      const x = clampPlayerX(player, player.x + 6 * hold);
+      if (
+        Math.abs(x - ball.x) <= PLAYER_HALF_LENGTH &&
+        Math.abs(playerYpredictNow(player, 0) - ball.y) <= PLAYER_HALF_LENGTH &&
+        findRelease(player, ball.path, x, 1) !== null
+      )
+        return hold;
+    }
+  }
+  return findRelease(player, ball.path, player.x, 0) ?? plannedDirection;
+}
+
+function findRelease(player, path, startX, startFrame) {
+  const back = player.isPlayer2 ? 1 : -1;
+  let earliest = path.length;
+  let move = null;
+  for (const direction of [0, back, -back]) {
+    let x = startX;
+    let separated = false;
+    for (let frame = startFrame; frame < earliest; frame++) {
+      const point = path[frame];
+      const y = playerYpredictNow(player, frame);
+      if (
+        y === PLAYER_TOUCHING_GROUND_Y_COORD ||
+        Math.abs(point.y - y) > PLAYER_HALF_LENGTH
+      )
+        break;
+      if (separated) {
+        if (
+          sameside(player, point.x) &&
+          Math.abs(point.x - x) <= PLAYER_HALF_LENGTH + 6
+        ) {
+          earliest = frame;
+          move = direction;
+          break;
+        }
+        x = clampPlayerX(player, x + 6 * Math.sign(point.x - x));
+      } else {
+        x = clampPlayerX(player, x + 6 * direction);
+        separated = Math.abs(point.x - x) > PLAYER_HALF_LENGTH;
+      }
+    }
+  }
+  return move;
+}
+
+export function shouldDive(player, ball) {
+  const { attack } = player;
+  return (
+    capability.diving &&
+    player.state < 3 &&
+    attack.framesUntilHit < 0 &&
+    attack.framesUntilSecondHit < 0 &&
+    ball.path.length < 12 &&
+    areBallAndExpectedLandingOnSameSideOfPlayer(
+      player,
+      ball.x,
+      ball.expectedLandingPointX
+    ) &&
+    sameside(player, ball.expectedLandingPointX) &&
+    !canReachX(player, ball.expectedLandingPointX, ball.path.length) &&
+    !cancatch(player, ball)
+  );
+}

@@ -7,6 +7,7 @@
  *   physics.js  the tag's src/resources/js/physics.js, byte for byte except
  *               that AI decisions use true_rand() instead of the seeded
  *               rand() (engine_transform.mjs; only 1.0-3.0 need it)
+ *   ai/*.js     the matching AI modules for releases after v8
  *   ui.js       a shim exporting what that engine imports from ui.js, read
  *               from today's settings (renamed and retired options mapped)
  *   rand.js     re-exports today's rand.js
@@ -16,7 +17,7 @@
  * same AI in today's game (and the old /version.html list to the game).
  *
  * The newest tag is served by src/resources/js/physics.js itself as long as
- * that file is unchanged since the tag; once main moves on, the tag is
+ * that file and its AI modules are unchanged since the tag; once main moves on, the tag is
  * extracted like the others and main's engine is listed as "dev".
  *
  * Run after tagging a release:  node scripts/extract-engines.mjs
@@ -54,13 +55,9 @@ if (tags.length === 0)
 
 /** What an engine reads from ui.js, and which UI options that makes meaningful. */
 function analyse(source) {
-  const importMatch = source.match(/import\s*{([^}]*)}\s*from\s*'\.\/ui\.js'/);
-  const imports = importMatch
-    ? importMatch[1]
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean)
-    : [];
+  const imports = [
+    ...source.matchAll(/import\s*{([^}]*)}\s*from\s*'\.\.?\/ui\.js'/g),
+  ].flatMap((match) => match[1].split(',').map((name) => name.trim()));
   const capabilityKeys = [
     ...new Set([...source.matchAll(/capability\.([a-z_]+)/g)].map((m) => m[1])),
   ].sort();
@@ -122,6 +119,16 @@ fs.rmSync(enginesDir, { recursive: true, force: true });
 fs.mkdirSync(enginesDir, { recursive: true });
 
 const current = fs.readFileSync(path.join(root, PHYSICS), 'utf8');
+const currentAI = Object.fromEntries(
+  fs
+    .readdirSync(path.join(jsDir, 'ai'))
+    .filter((name) => name.endsWith('.js'))
+    .sort()
+    .map((name) => [
+      name,
+      fs.readFileSync(path.join(jsDir, 'ai', name), 'utf8'),
+    ])
+);
 const entries = [];
 for (const [i, tag] of tags.entries()) {
   const [, id, date] = tag.match(/^v(\d+\.\d+)\.(\d{8})$/);
@@ -131,7 +138,16 @@ for (const [i, tag] of tags.entries()) {
   const { source, replaced } = keepAIOffSeededRng(
     git('show', `${tag}:${PHYSICS}`)
   );
-  const info = analyse(source);
+  const modules = Object.fromEntries(
+    git('ls-tree', '-r', '--name-only', tag + ':src/resources/js', 'ai/')
+      .split('\n')
+      .filter((file) => file.endsWith('.js'))
+      .map((file) => [
+        path.basename(file),
+        git('show', tag + ':src/resources/js/' + file),
+      ])
+  );
+  const info = analyse([source, ...Object.values(modules)].join('\n'));
   const newest = i === tags.length - 1;
   const entry = {
     id,
@@ -141,12 +157,20 @@ for (const [i, tag] of tags.entries()) {
     options: info.options,
     replaced,
   };
-  if (newest && source === current) {
+  if (
+    newest &&
+    source === current &&
+    JSON.stringify(modules) === JSON.stringify(currentAI)
+  ) {
     entry.module = '../physics.js';
   } else {
     const dir = path.join(enginesDir, `v${id}`);
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, 'physics.js'), source);
+    for (const [name, content] of Object.entries(modules)) {
+      fs.mkdirSync(path.join(dir, 'ai'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'ai', name), content);
+    }
     fs.writeFileSync(path.join(dir, 'ui.js'), UI_SHIM(info.imports));
     fs.writeFileSync(path.join(dir, 'rand.js'), RAND_SHIM);
     entry.module = `./v${id}/physics.js`;
@@ -160,7 +184,7 @@ if (entries.at(-1).module !== '../physics.js') {
     date: '',
     tag: '',
     commit: git('rev-parse', '--short=7', 'HEAD').trim(),
-    options: analyse(current).options,
+    options: analyse([current, ...Object.values(currentAI)].join('\n')).options,
     module: '../physics.js',
   });
 }

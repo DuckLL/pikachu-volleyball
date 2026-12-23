@@ -14,7 +14,9 @@ You can play this game on the website: https://pika.duckll.tw/
 
 Every released AI can be played with the current game: pick it under "AI Version" in the menu bar, or open `/en/?ai=<version>` (for example `/en/?ai=4.2`). The choice is remembered. Switching during a game asks first, since it restarts the game and clears the score and the replay record. Settings the selected AI does not read are greyed out (1.0–2.0 have none; 4.2 added anti-block and early ball; 6.0 added defense mode and delay).
 
-Each release is a git tag `vX.Y.YYYYMMDD`. The engine of a release is that tag's `src/resources/js/physics.js`, copied into `src/resources/js/engines/vX.Y/` (byte for byte, except that 1.0–3.0's AI is moved off the seeded RNG; see "Replay viewer") together with a small generated `ui.js` that maps today's settings onto the names that engine reads. `src/_redirects` is generated from the same tags: the old `/version/<code>/` builds and the `/version.html` list are gone, and their links now open today's game (with that AI).
+Choose `dev` to play the current engine, or `8.0` to compare the previous strategy. The current AI plans when to jump and where to move. On the contact frame it scores the live paths again, reusing the random draws from the approach. It then chooses the shot direction and any follow-up.
+
+Each release has a Git tag `vX.Y.YYYYMMDD`. The extraction script copies the tag's `src/resources/js/physics.js` and any `ai/*.js` modules into `src/resources/js/engines/vX.Y/`. It generates a settings adapter and updates `src/_redirects` so old version links select the matching engine. For versions 1.0 through 3.0 it also separates AI randomness from replay randomness.
 
 To release a new version:
 
@@ -26,19 +28,19 @@ npm run build
 git push && git push --tags
 ```
 
-`npm test` also fails when main's `physics.js` has changed since the newest tag; running the extract script fixes that by listing main's engine as `dev`.
-
-Until main's `physics.js` changes after a tag, the newest tag is served by `physics.js` itself; once it does, the tag is extracted like the others and main's engine shows up as `dev`.
+The newest release uses the main engine until `physics.js` or an `ai/*.js` module changes. Run `node scripts/extract-engines.mjs` after that first change to preserve the release and register the working engine as `dev`.
 
 ### Replay viewer
 
 `/en/replay/` (also `/zh/replay/` and `/ko/replay/`; `/replay/` redirects to English) plays replay files: this game's "Save replay" files and the P2P online version's alike. It is the P2P online version's replay viewer, on this game's modules: the same controls, chat, nicknames and IPs, plus the analysis overlay from DuckLL's `predict` branch of the P2P fork, each part switchable: "Path" (where the ball is going), "Predict" (the six paths it could take after a hit) and "Hitboxes" (players and net pillar). Space plays/pauses, ←/→ seek 3 seconds.
 
+Pause on a hit to see the incoming trajectory and the six possible shots. The overlay uses the ball state just before contact, even if you enable it after the hit.
+
 A replay is the recorded inputs fed through `physics.js` with the game's RNG seed, nobody computer controlled. The ball and the players move the same in every version and in the P2P game, so one engine plays every file. For that to hold, the AI must never draw from the seeded RNG (it uses `true_rand()`): 1.0–3.0 did, so the extract script rewrites their AI's `rand()` calls (`scripts/engine_transform.mjs`), and a test records a game with every engine and checks the replay frame by frame.
 
 ### Console logging
 
-The AI engines call `console.log` every frame (logging only occasionally made play stutter). `console.log` is off by default; open the game with `?log=1` to turn it on, `?log=0` to turn it off again. The choice is remembered. The default is in `src/resources/js/utils/console_log_switch.js`.
+Older engines log the ball position every frame. `console.log` is off by default; open the game with `?log=1` to turn it on, `?log=0` to turn it off again. The choice is remembered. The default is in `src/resources/js/utils/console_log_switch.js`.
 
 ---
 
@@ -83,7 +85,7 @@ npx http-server dist
 
 ## Game structure
 
-- Physics Engine: The physics engine, which calculates the position of the ball and the players (Pikachus), is contained in the file [`src/resources/js/physics.js`](src/resources/js/physics.js). (This file also containes the AI which determines the keyboard input of the computer when you are playing against your computer.) This source code file is gained by reverse engineering the function at the address 00403dd0 of the machine code of the original game.
+- Physics Engine: The physics engine, which calculates the position of the ball and the players (Pikachus), is contained in the file [`src/resources/js/physics.js`](src/resources/js/physics.js). The current AI chooses controller inputs in [`ai/decision.js`](src/resources/js/ai/decision.js). This source code file is gained by reverse engineering the function at the address 00403dd0 of the machine code of the original game.
 
 - Rendering: [PixiJS](https://github.com/pixijs/pixi.js) library is used for rendering the game.
 

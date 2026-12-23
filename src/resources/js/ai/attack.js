@@ -1,0 +1,884 @@
+import { viableSetFinish } from './setup.js';
+import { findRoute } from './route.js';
+import { true_rand } from '../rand.js';
+import { capability, delay } from '../ui.js';
+import {
+  GROUND_HALF_WIDTH,
+  NET_PILLAR_TOP_BOTTOM_Y_COORD,
+  PLAYER_HALF_LENGTH,
+  PLAYER_LENGTH,
+} from './constants.js';
+import { scoreAirCombo, planRearCombo } from './fancy.js';
+import {
+  BLOCK_RANGE,
+  EARLY_SMASH_VELOCITY,
+  JUMP_SPEED,
+  inAntiBlockZone,
+  canblockOtherPlayer,
+  canHitX,
+  canReachX,
+  canReturnSmash,
+  cantouchOtherPlayer,
+  requiredHitStep,
+  cancatch,
+  isBallComingFromBackForPlayer,
+  isBallComingFromFrontForPlayer,
+  playerYpredictNow,
+  sameside,
+  samesideloss,
+} from './prediction.js';
+
+function smashContactRisk(opponent, trajectory, contactFrame) {
+  let reachable = false;
+  // The forecast begins one ball movement after contact and ends at landing.
+  for (let index = 0; index < trajectory.length - 1; index++) {
+    const point = trajectory[index];
+    if (!cantouchOtherPlayer(opponent, point, contactFrame + index + 1)) {
+      continue;
+    }
+    reachable = true;
+    if (
+      Math.abs(point.x - GROUND_HALF_WIDTH) <= BLOCK_RANGE &&
+      point.y <= NET_PILLAR_TOP_BOTTOM_Y_COORD
+    ) {
+      return 2;
+    }
+  }
+  return reachable ? 1 : 0;
+}
+
+function winsSmashTie(
+  opponent,
+  trajectory,
+  previousTrajectory,
+  randomTie,
+  contactFrame = 0,
+  previousContactFrame = contactFrame
+) {
+  if (!previousTrajectory) return randomTie;
+  const landingX = trajectory[trajectory.length - 1].x;
+  const previousLandingX = previousTrajectory[previousTrajectory.length - 1].x;
+  const landsOnOpponent = samesideloss(opponent, landingX);
+  if (landsOnOpponent !== samesideloss(opponent, previousLandingX)) {
+    return landsOnOpponent;
+  }
+  const risk = smashContactRisk(opponent, trajectory, contactFrame);
+  const previousRisk = smashContactRisk(
+    opponent,
+    previousTrajectory,
+    previousContactFrame
+  );
+  if (risk !== previousRisk) return risk < previousRisk;
+
+  const distance = Math.abs(landingX - opponent.x);
+  const previousDistance = Math.abs(previousLandingX - opponent.x);
+  return distance === previousDistance
+    ? randomTie
+    : distance > previousDistance;
+}
+
+export function planAttack(player, ball, theOtherPlayer, userInput) {
+  const { attack } = player;
+  if (
+    player.cooldown <= delay ||
+    player.state >= 3 ||
+    attack.framesUntilHit === 0 ||
+    attack.approach?.waitForContact
+  ) {
+    return;
+  }
+  if (
+    attack.framesUntilSecondHit >= 0 &&
+    player.state !== 0 &&
+    player.yVelocity !== 16
+  ) {
+    return;
+  }
+
+  const inReach =
+    !player.isCollisionWithBallHappened &&
+    canReachX(player, ball.x, attack.approach ? 0 : 1) &&
+    Math.abs(playerYpredictNow(player, 0) - ball.y) <= PLAYER_HALF_LENGTH;
+  if (
+    inReach &&
+    player.state > 0 &&
+    player.yVelocity < 17 &&
+    !(player.yVelocity === 16 && player.y === 244)
+  ) {
+    const contact = ball.path[0];
+    const score = scoreAirCombo(player, contact, theOtherPlayer, 0, 100, 0);
+    chooseAirSmash(player, ball, contact, theOtherPlayer, score);
+    if (attack.framesUntilHit === 0) attack.approach = null;
+  }
+  if (attack.framesUntilHit >= 0) return;
+  if (inReach && player.state === 0) {
+    planImmediateGroundAttack(player, ball, theOtherPlayer, userInput);
+  } else {
+    planUpcomingAttack(player, ball, theOtherPlayer, userInput);
+  }
+}
+
+function chooseAirSmash(player, ball, contact, theOtherPlayer, bestScore) {
+  let bestTrajectory;
+  if (bestScore > -1 && !(player.state === 1 && player.yVelocity === 16)) {
+    for (let direction = 0; direction < 6; direction++) {
+      if (!canHitX(player, ball.x, 0, direction)) {
+        continue;
+      }
+      const trajectory = contact.predict[direction];
+      if (
+        direction === 3 &&
+        avoidFlatShot(player, theOtherPlayer, trajectory, 0)
+      )
+        continue;
+      if (
+        (samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x) ||
+          (player.state === 2 && trajectory.length > 20)) &&
+        (trajectory.length < bestScore ||
+          (trajectory.length === bestScore &&
+            winsSmashTie(theOtherPlayer, trajectory, bestTrajectory, false)))
+      ) {
+        bestScore = trajectory.length;
+        bestTrajectory = trajectory;
+        player.attack.framesUntilHit = 0;
+        player.attack.targetX = contact.x;
+        player.attack.direction = direction;
+      }
+    }
+  }
+
+  if (bestScore > -1 && player.state === 2) {
+    let count = 0;
+    for (let direction = 0; direction < 6; direction++) {
+      const trajectory = contact.predict[direction];
+      const landing = trajectory[trajectory.length - 1];
+      if (sameside(player, landing.x)) {
+        count++;
+      }
+    }
+    if (count === 6) {
+      player.attack.framesUntilHit = 0;
+      player.attack.targetX = contact.x;
+      player.attack.direction = 1;
+    }
+  }
+}
+
+function planImmediateGroundAttack(player, ball, theOtherPlayer, userInput) {
+  const contact = ball.path[0];
+  let bestScore = scoreAirCombo(
+    player,
+    contact,
+    theOtherPlayer,
+    0,
+    100,
+    0,
+    true_rand,
+    'ground'
+  );
+  if (bestScore < 0) userInput.yDirection = -1;
+  let bestTrajectory;
+
+  if (
+    player.attack.framesUntilSecondHit < 0 &&
+    bestScore > -1 &&
+    sameside(player, ball.expectedLandingPointX) &&
+    !canReachX(player, ball.expectedLandingPointX, ball.path.length) &&
+    !cancatch(player, ball)
+  ) {
+    for (let direction = 0; direction < 2; direction++) {
+      if (!canHitX(player, ball.x, 0, direction)) {
+        continue;
+      }
+      const trajectory = contact.predict[direction];
+      if (
+        (samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x) ||
+          trajectory.length > 20) &&
+        (trajectory.length < bestScore ||
+          (trajectory.length === bestScore &&
+            winsSmashTie(
+              theOtherPlayer,
+              trajectory,
+              bestTrajectory,
+              true_rand() % 2 < 1
+            )))
+      ) {
+        bestScore = trajectory.length;
+        bestTrajectory = trajectory;
+        player.attack.framesUntilHit = 0;
+        player.attack.targetX = contact.x;
+        player.attack.direction = direction;
+        userInput.yDirection = -1;
+      }
+    }
+  }
+}
+
+function planUpcomingAttack(player, ball, theOtherPlayer, userInput) {
+  let bestScore = 100;
+  const trial = { ...player, attack: { ...player.attack } };
+
+  for (let frame = 1; frame < ball.path.length && frame < 33; frame++) {
+    const contact = ball.path[frame];
+    const approach = approachAt(player, ball, contact, frame);
+    if (!approach) continue;
+    bestScore = scoreContact(
+      trial,
+      ball,
+      theOtherPlayer,
+      frame,
+      approach,
+      bestScore
+    );
+    if (trial.attack.framesUntilHit === frame) {
+      trial.attack.approach = approach;
+    }
+  }
+  const plan = trial.attack;
+  if (!plan.approach) return;
+  Object.assign(player.attack, {
+    approach: {
+      ...plan.approach,
+      waitForContact: plan.fancy || player.isCollisionWithBallHappened,
+      holdingBall: player.isCollisionWithBallHappened,
+    },
+    framesUntilHit: plan.framesUntilHit,
+    targetX: plan.targetX,
+    frontFrames: plan.frontFrames,
+    direction: null,
+    secondTargetX: 0,
+    framesUntilSecondHit: -1,
+    secondJump: false,
+    juke: false,
+    fancy: false,
+  });
+  userInput.yDirection = -1;
+}
+
+function approachAt(player, ball, contact, frame) {
+  const y = playerYpredictNow(player, frame);
+  if (y === 244 || !canReachX(player, contact.x, frame + 1)) {
+    return null;
+  }
+  const withinReach = Math.abs(y - contact.y) <= PLAYER_HALF_LENGTH;
+  const rear =
+    withinReach &&
+    Math.abs(ball.x - GROUND_HALF_WIDTH) >
+      Math.abs(player.x - GROUND_HALF_WIDTH) &&
+    sameside(player, ball.x) &&
+    (contact.xVelocity === 0 ||
+      isBallComingFromBackForPlayer(player, contact.xVelocity));
+  const front =
+    frame > 20 &&
+    Math.abs(contact.x - GROUND_HALF_WIDTH) < 61 &&
+    (contact.xVelocity === 0 ||
+      isBallComingFromFrontForPlayer(player, contact.xVelocity) ||
+      (ball.y >= 244 - 16 - PLAYER_HALF_LENGTH &&
+        ball.yVelocity > -17 &&
+        isBallComingFromBackForPlayer(player, ball.xVelocity) &&
+        player.isCollisionWithBallHappened)) &&
+    Math.abs(y + PLAYER_HALF_LENGTH / 4 - contact.y) <= PLAYER_HALF_LENGTH / 2;
+  const entering =
+    withinReach &&
+    Math.abs(playerYpredictNow(player, frame - 1) - ball.path[frame - 1].y) >
+      PLAYER_HALF_LENGTH;
+  if (!rear && !front && !entering) return null;
+  return {
+    rear,
+    front,
+    entering,
+    runUpFrames: frame,
+    fromGround: player.state === 0,
+    rearRolls: [],
+    comboRolls: [],
+    singleRolls: [],
+  };
+}
+
+// Reassessing a path at contact must not require a second lucky roll.
+function reuseRolls(samples) {
+  let index = 0;
+  return () => {
+    if (index === samples.length) samples.push(true_rand());
+    return samples[index++];
+  };
+}
+
+function scoreContact(
+  player,
+  ball,
+  theOtherPlayer,
+  framesUntilContact,
+  approach,
+  bestScore
+) {
+  const contact = ball.path[framesUntilContact];
+  if (approach.rear) {
+    bestScore = planRearCombo(
+      player,
+      contact,
+      framesUntilContact,
+      bestScore,
+      approach.runUpFrames,
+      reuseRolls(approach.rearRolls)
+    );
+  }
+  if (approach.front) {
+    for (let direction = 3; direction < 6; direction += 2) {
+      const trajectory = contact.predict[direction];
+      if (
+        samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x) &&
+        (trajectory.length <= bestScore ||
+          (trajectory.length - 1000 === bestScore &&
+            player.attack.fancy &&
+            player.attack.framesUntilSecondHit === -1 &&
+            winsSmashTie(
+              theOtherPlayer,
+              trajectory,
+              plannedTrajectory(ball, player.attack),
+              false,
+              framesUntilContact,
+              player.attack.framesUntilHit
+            )))
+      ) {
+        bestScore = trajectory.length - 1000;
+        player.attack.framesUntilHit = framesUntilContact;
+        const shift = player.isPlayer2
+          ? PLAYER_HALF_LENGTH + 5
+          : -PLAYER_HALF_LENGTH - 5;
+        player.attack.targetX = contact.x + shift;
+        player.attack.direction = direction;
+        player.attack.fancy = true;
+        player.attack.framesUntilSecondHit = -1;
+      }
+    }
+  }
+  if (approach.entering) {
+    bestScore = scoreAirCombo(
+      player,
+      contact,
+      theOtherPlayer,
+      framesUntilContact,
+      bestScore,
+      approach.runUpFrames,
+      reuseRolls(approach.comboRolls)
+    );
+    if (bestScore > -1) {
+      return planUpcomingSingleHit(
+        player,
+        ball,
+        contact,
+        theOtherPlayer,
+        framesUntilContact,
+        bestScore,
+        approach
+      );
+    }
+  }
+  return bestScore;
+}
+
+function plannedTrajectory(ball, attack) {
+  return ball.path[attack.framesUntilHit]?.predict[attack.direction];
+}
+
+// Do not start a run-up for a flat shot that anti-block would replace.
+function avoidFlatShot(player, opponent, trajectory, frame) {
+  if (!capability.anti_block || !inAntiBlockZone(opponent)) return false;
+  const velocity = (player.state === 0 ? JUMP_SPEED : player.yVelocity) + frame;
+  return (
+    velocity < 0 &&
+    ((velocity < EARLY_SMASH_VELOCITY && opponent.y >= 228) ||
+      canblockOtherPlayer(opponent, trajectory, frame))
+  );
+}
+
+function planUpcomingSingleHit(
+  player,
+  ball,
+  contact,
+  theOtherPlayer,
+  framesUntilContact,
+  bestScore,
+  approach
+) {
+  const roll = reuseRolls(approach.singleRolls);
+  const winsTie = (trajectory) =>
+    winsSmashTie(
+      theOtherPlayer,
+      trajectory,
+      plannedTrajectory(ball, player.attack),
+      roll() % 2 < 1,
+      framesUntilContact,
+      player.attack.framesUntilHit
+    );
+  if (
+    player.attack.framesUntilSecondHit < 0 &&
+    samesideloss(player, ball.expectedLandingPointX) &&
+    !canReachX(player, ball.expectedLandingPointX, ball.path.length) &&
+    !cancatch(player, ball)
+  ) {
+    for (let direction = 0; direction < 6; direction++) {
+      if (!canHitX(player, contact.x, framesUntilContact, direction)) continue;
+      const trajectory = contact.predict[direction];
+      if (
+        (samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x) ||
+          trajectory.length > 20) &&
+        (trajectory.length < bestScore ||
+          (trajectory.length === bestScore && winsTie(trajectory)))
+      ) {
+        bestScore = trajectory.length;
+        player.attack.framesUntilHit = framesUntilContact;
+        player.attack.targetX = contact.x;
+        player.attack.direction = direction;
+        player.attack.framesUntilSecondHit = -1;
+      }
+    }
+  } else {
+    for (let direction = 0; direction < 6; direction++) {
+      if (direction === 1) {
+        continue;
+      }
+      if (
+        !capability.early_ball &&
+        direction < 4 &&
+        approach.fromGround &&
+        approach.runUpFrames < 10 + (roll() % 6) &&
+        theOtherPlayer.yVelocity > -1
+      ) {
+        continue;
+      }
+      if (!canHitX(player, contact.x, framesUntilContact, direction)) continue;
+      const trajectory = contact.predict[direction];
+      if (
+        direction === 3 &&
+        avoidFlatShot(player, theOtherPlayer, trajectory, framesUntilContact)
+      )
+        continue;
+      if (direction === 0) {
+        if (
+          Math.abs(contact.x - GROUND_HALF_WIDTH) > 50 &&
+          Math.abs(contact.x - GROUND_HALF_WIDTH) <= 144
+        ) {
+          continue;
+        }
+      }
+      if (
+        trajectory.length > 20 + (roll() % 20) &&
+        (theOtherPlayer.yVelocity > -1 ||
+          Math.abs(contact.x - GROUND_HALF_WIDTH) > 72)
+      ) {
+        continue;
+      }
+      if (Math.abs(contact.x - GROUND_HALF_WIDTH) > 120 && direction > 0) {
+        continue;
+      }
+      if (
+        roll() % 10 < 6 &&
+        samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x) &&
+        (trajectory.length < bestScore ||
+          (trajectory.length === bestScore && winsTie(trajectory)))
+      ) {
+        bestScore = trajectory.length;
+        player.attack.framesUntilHit = framesUntilContact;
+        const shift = player.isPlayer2
+          ? -PLAYER_HALF_LENGTH + (direction % 2 === 1 ? 15 : 9)
+          : PLAYER_HALF_LENGTH - (direction % 2 === 1 ? 15 : 9);
+        player.attack.targetX = contact.x + shift;
+        player.attack.direction = direction;
+        player.attack.framesUntilSecondHit = -1;
+      }
+    }
+  }
+  return bestScore;
+}
+
+// A route saves only movement. Pick the next shot from the live forecast.
+export function finishRoute(player, ball, opponent, userInput, takeOff) {
+  const { attack } = player;
+  const { groundSetup, setStep } = attack.route;
+  attack.route = null;
+  attack.secondJump = false;
+  if (setStep !== undefined) {
+    // Re-jump into a normal touch. Reassess the attack after separation.
+    attack.direction = null;
+    userInput.xDirection = setStep;
+    userInput.yDirection = -1;
+    return;
+  }
+  const contact = ball.path[0];
+  if (groundSetup) {
+    attack.direction = chooseSetFinish(player, opponent, contact);
+    if (attack.direction === null) {
+      userInput.xDirection = requiredHitStep(player, ball.x);
+      return;
+    }
+  } else if (takeOff) {
+    chooseFollowUpSmash(player, ball, contact, opponent, 100, 2);
+  } else {
+    executeFollowUp(player, ball, contact, opponent);
+  }
+  userInput.powerHit = 1;
+  applyAttackDirection(player, ball, userInput, true);
+}
+
+export function executeAttack(player, ball, theOtherPlayer, userInput) {
+  const { attack } = player;
+  const plannedHit = attack.approach && attack.framesUntilHit === 0;
+  if (plannedHit) {
+    const approach = attack.approach;
+    attack.approach = null;
+    attack.framesUntilHit = -1;
+    const contact = ball.path[0];
+    if (
+      !canReachX(player, ball.x, 1) ||
+      player.isCollisionWithBallHappened ||
+      Math.abs(playerYpredictNow(player, 0) - ball.y) > PLAYER_HALF_LENGTH
+    ) {
+      return;
+    }
+    scoreContact(player, ball, theOtherPlayer, 0, approach, 100);
+    if (
+      attack.direction === null ||
+      !canHitX(player, ball.x, 0, attack.direction)
+    ) {
+      attack.framesUntilHit = -1;
+      attack.framesUntilSecondHit = -1;
+      attack.fancy = false;
+      attack.secondJump = false;
+      attack.juke = false;
+      attack.direction = null;
+      chooseAirSmash(player, ball, contact, theOtherPlayer, 100);
+    }
+  }
+  if (
+    player.attack.framesUntilHit === 0 ||
+    (player.state > 0 &&
+      player.yVelocity < 17 &&
+      !(player.yVelocity === 16 && player.y === 244) &&
+      player.attack.framesUntilSecondHit === 0)
+  ) {
+    userInput.powerHit = 1;
+    if (!player.attack.fancy) {
+      const contact = ball.path[0];
+      if (player.attack.framesUntilSecondHit === 0) {
+        executeFollowUp(player, ball, contact, theOtherPlayer);
+      } else {
+        adjustInitialHit(player, ball, contact, theOtherPlayer, userInput);
+      }
+    } else {
+      if (
+        player.attack.direction === 0 &&
+        Math.abs(player.x - player.attack.secondTargetX) >
+          6 * player.attack.framesUntilSecondHit + PLAYER_LENGTH - 9
+      ) {
+        userInput.powerHit = 0;
+        player.attack.framesUntilSecondHit = -1;
+      }
+      player.attack.fancy = false;
+    }
+    applyAttackDirection(player, ball, userInput, plannedHit);
+  }
+}
+
+function executeFollowUp(player, ball, contact, theOtherPlayer) {
+  const bestScore = scoreAirCombo(
+    player,
+    contact,
+    theOtherPlayer,
+    0,
+    100,
+    0,
+    true_rand,
+    'followUp'
+  );
+  if (bestScore > -1) {
+    chooseFollowUpSmash(player, ball, contact, theOtherPlayer, bestScore);
+  }
+
+  if (player.attack.juke && player.attack.framesUntilSecondHit === 0) {
+    if (
+      (true_rand() % 10 < 5 || ball.x === GROUND_HALF_WIDTH) &&
+      !(
+        theOtherPlayer.state > 0 &&
+        Math.abs(theOtherPlayer.x - GROUND_HALF_WIDTH) < 72 &&
+        theOtherPlayer.yVelocity < 10
+      )
+    ) {
+      player.attack.direction = -3;
+    }
+    player.attack.juke = false;
+  }
+}
+
+// Compare standing and moving shots within each family. A second legal
+// direction must not give one family twice the chance of being selected.
+function bestSetShot(player, opponent, contact, firstDirection) {
+  let best = null;
+  for (const direction of [firstDirection, firstDirection + 1]) {
+    if (!canHitX(player, contact.x, 0, direction)) continue;
+    const trajectory = contact.predict[direction];
+    if (!viableSetFinish(player, opponent, trajectory, 0)) continue;
+    const winner = !canReturnSmash(opponent, trajectory);
+    if (best?.winner && !winner) continue;
+    if (best?.winner === winner) {
+      if (trajectory.length > best.trajectory.length) continue;
+      if (
+        trajectory.length === best.trajectory.length &&
+        !winsSmashTie(
+          opponent,
+          trajectory,
+          best.trajectory,
+          true_rand() % 2 < 1
+        )
+      )
+        continue;
+    }
+    best = { direction, trajectory, winner };
+  }
+  return best;
+}
+
+function chooseSetFinish(player, opponent, contact) {
+  const down = bestSetShot(player, opponent, contact, 4);
+  const flat =
+    Math.abs(contact.x - GROUND_HALF_WIDTH) <= 120
+      ? bestSetShot(player, opponent, contact, 2)
+      : null;
+  if (!flat) return down?.direction ?? null;
+  if (!down) return flat.direction;
+  if (flat.winner !== down.winner)
+    return flat.winner ? flat.direction : down.direction;
+  return true_rand() < 32768 / 2 ? flat.direction : down.direction;
+}
+
+function chooseFollowUpSmash(
+  player,
+  ball,
+  contact,
+  theOtherPlayer,
+  bestScore,
+  count = 6
+) {
+  const previousDirection = player.attack.direction;
+  const avoidEarlyFlat =
+    capability.anti_block &&
+    inAntiBlockZone(theOtherPlayer) &&
+    player.yVelocity < EARLY_SMASH_VELOCITY;
+  let bestTrajectory;
+  player.attack.direction = 1;
+  for (let direction = 0; direction < count; direction++) {
+    if (avoidEarlyFlat && (direction === 2 || direction === 3)) continue;
+    if (!canHitX(player, ball.x, 0, direction)) {
+      continue;
+    }
+    const trajectory = contact.predict[direction];
+    if (samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x)) {
+      if (
+        trajectory.length < bestScore ||
+        (trajectory.length === bestScore &&
+          winsSmashTie(
+            theOtherPlayer,
+            trajectory,
+            bestTrajectory,
+            true_rand() % 2 < 1
+          ))
+      ) {
+        player.attack.direction = direction;
+        bestScore = trajectory.length;
+        bestTrajectory = trajectory;
+      }
+      if (Math.abs(ball.x - GROUND_HALF_WIDTH) > 120 && direction === 3) {
+        player.attack.direction = 1;
+      }
+    }
+  }
+  if (
+    previousDirection === 0 &&
+    theOtherPlayer.state > 0 &&
+    player.attack.direction > 3
+  ) {
+    if (Math.abs(ball.x - player.x) > PLAYER_HALF_LENGTH) {
+      player.attack.direction = 1;
+    } else {
+      player.attack.direction = 0;
+    }
+  }
+  if (player.yVelocity < EARLY_SMASH_VELOCITY && player.attack.direction < 4) {
+    if (
+      Math.abs(ball.x - player.x) > PLAYER_HALF_LENGTH ||
+      Math.abs(ball.x - GROUND_HALF_WIDTH) > 72
+    ) {
+      player.attack.direction = 1;
+    } else {
+      player.attack.direction = 0;
+    }
+  }
+  if (
+    capability.anti_block &&
+    player.attack.direction === 3 &&
+    canblockOtherPlayer(theOtherPlayer, contact.predict[3])
+  ) {
+    if (
+      Math.abs(ball.x - player.x) > PLAYER_HALF_LENGTH ||
+      Math.abs(ball.x - GROUND_HALF_WIDTH) > 72
+    ) {
+      player.attack.direction = 1;
+    } else {
+      player.attack.direction = 0;
+    }
+  }
+}
+
+function adjustInitialHit(player, ball, contact, theOtherPlayer, userInput) {
+  aimAwayFromOpponent(player, ball, contact, theOtherPlayer);
+  bypassBlock(player, ball, contact, theOtherPlayer, userInput);
+
+  if (
+    !capability.block &&
+    ball.isPowerHit &&
+    isBallComingFromFrontForPlayer(player, ball.xVelocity) &&
+    Math.abs(ball.x - GROUND_HALF_WIDTH) < 72
+  ) {
+    userInput.powerHit = 0;
+  }
+}
+
+function aimAwayFromOpponent(player, ball, contact, theOtherPlayer) {
+  const originalTrajectory = contact.predict[player.attack.direction];
+  if (
+    player.y <= theOtherPlayer.y &&
+    Math.abs(
+      theOtherPlayer.x - originalTrajectory[originalTrajectory.length - 1].x
+    ) <=
+      originalTrajectory.length * 6 + PLAYER_HALF_LENGTH &&
+    true_rand() % 10 < 2
+  ) {
+    let farthestLandingDistance = 0;
+    for (let direction = 0; direction < 6; direction++) {
+      if (!canHitX(player, ball.x, 0, direction)) {
+        continue;
+      }
+      const trajectory = contact.predict[direction];
+      if (
+        direction === 3 &&
+        avoidFlatShot(player, theOtherPlayer, trajectory, 0)
+      )
+        continue;
+      const landingDistance = Math.abs(
+        theOtherPlayer.x - trajectory[trajectory.length - 1].x
+      );
+      if (
+        trajectory.length < 50 &&
+        samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x) &&
+        landingDistance >= farthestLandingDistance
+      ) {
+        farthestLandingDistance = landingDistance;
+        player.attack.direction = direction;
+      }
+    }
+  }
+}
+
+function bypassBlock(player, ball, contact, theOtherPlayer, userInput) {
+  if (
+    capability.anti_block &&
+    inAntiBlockZone(theOtherPlayer) &&
+    (player.yVelocity < 0 || Math.abs(ball.x - GROUND_HALF_WIDTH) > 144)
+  ) {
+    let canBypass = false;
+    let shortestPath = 1000;
+    let shortestTrajectory;
+    if (
+      player.attack.direction === 3 ||
+      canblockOtherPlayer(
+        theOtherPlayer,
+        contact.predict[player.attack.direction]
+      )
+    ) {
+      for (let direction = 0; direction < 6; direction++) {
+        if (!canHitX(player, ball.x, 0, direction)) {
+          continue;
+        }
+        if (
+          theOtherPlayer.y >= 244 - 16 &&
+          player.yVelocity < EARLY_SMASH_VELOCITY &&
+          direction === 3
+        ) {
+          continue;
+        }
+        const trajectory = contact.predict[direction];
+        if (
+          samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x) &&
+          trajectory.length <= shortestPath &&
+          !canblockOtherPlayer(theOtherPlayer, trajectory)
+        ) {
+          const shouldChoose =
+            trajectory.length < shortestPath ||
+            (trajectory.length === shortestPath &&
+              winsSmashTie(
+                theOtherPlayer,
+                trajectory,
+                shortestTrajectory,
+                true_rand() % 2 < 1
+              ));
+          if (shouldChoose) {
+            shortestPath = trajectory.length;
+            shortestTrajectory = trajectory;
+            player.attack.direction = direction;
+            canBypass = true;
+          }
+        }
+      }
+    } else {
+      canBypass = true;
+    }
+
+    if (!canBypass) {
+      player.attack.direction = 2;
+      userInput.powerHit = 0;
+    }
+  }
+}
+
+function applyAttackDirection(player, ball, userInput, checkStep) {
+  const { attack } = player;
+  const { direction, framesUntilSecondHit, secondJump } = attack;
+  userInput.yDirection = Math.floor(Math.abs(direction) / 2) - 1;
+  if (direction % 2 === 0) {
+    userInput.xDirection = 0;
+  } else if (userInput.xDirection === 0) {
+    userInput.xDirection = (player.isPlayer2 ? -1 : 1) * Math.sign(direction);
+  }
+  if (!userInput.powerHit) return;
+
+  // The sign of a moving smash changes the player's position, not ball speed.
+  // Keep the chosen footwork when possible, including intentional feints.
+  const step = userInput.xDirection;
+  if (
+    !attack.route &&
+    !attack.juke &&
+    framesUntilSecondHit > 0 &&
+    (step || secondJump)
+  ) {
+    const trajectory = ball.path[0].predict[Math.abs(direction)];
+    const route = findRoute(
+      player,
+      ball,
+      trajectory,
+      step ? [step, -step] : [0],
+      {
+        frame: framesUntilSecondHit,
+        kind: secondJump ? 'jump' : undefined,
+        setTargetX: secondJump ? attack.secondTargetX : undefined,
+        maxDelay: 0,
+      }
+    );
+    if (route && (secondJump || route.step !== step)) {
+      attack.route = { ...route, trajectory };
+    }
+  }
+  if (attack.route) userInput.xDirection = attack.route.step;
+  else if (checkStep && step)
+    userInput.xDirection = requiredHitStep(player, ball.x) || step;
+}

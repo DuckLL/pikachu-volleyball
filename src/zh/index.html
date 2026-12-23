@@ -676,6 +676,7 @@
         </div>
       </div>
     </div>
+    <% if (compilation.options.mode === 'production') { %>
     <script type="module">
       /*
        * Register service worker with some configuration for service worker update notice.
@@ -728,5 +729,6 @@
         wb.register();
       }
     </script>
+    <% } %>
   </body>
 </html>

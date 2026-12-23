@@ -15,10 +15,10 @@
 /** @type {AIEngine[]} */
 export const AI_ENGINES = [
   {
-    id: '8.0',
-    date: '2026-04-13',
-    tag: 'v8.0.20260413',
-    commit: 'dc011bc',
+    id: 'dev',
+    date: '',
+    tag: '',
+    commit: 'b24d1e1',
     options: [
       'anti_block',
       'block',
@@ -30,7 +30,25 @@ export const AI_ENGINES = [
       'jump',
       'serve',
     ],
-    load: () => import(/* webpackChunkName: "ai-8.0" */ '../physics.js'),
+    load: () => import(/* webpackChunkName: "ai-dev" */ '../physics.js'),
+  },
+  {
+    id: '8.0',
+    date: '2026-04-13',
+    tag: 'v8.0.20260413',
+    commit: '2e808b6',
+    options: [
+      'anti_block',
+      'block',
+      'defense',
+      'delay',
+      'diving',
+      'early_ball',
+      'fancy',
+      'jump',
+      'serve',
+    ],
+    load: () => import(/* webpackChunkName: "ai-8.0" */ './v8.0/physics.js'),
   },
   {
     id: '7.0',
