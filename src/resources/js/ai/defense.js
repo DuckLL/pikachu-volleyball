@@ -1,10 +1,14 @@
 import { capability, delay, defense } from '../ui.js';
 import {
   GROUND_HALF_WIDTH,
+  NET_PILLAR_TOP_TOP_Y_COORD,
   PLAYER_HALF_LENGTH,
   PLAYER_TOUCHING_GROUND_Y_COORD,
 } from './constants.js';
 import {
+  BLOCK_RANGE,
+  heightFromGround,
+  isBallComingFromFrontForPlayer,
   sameside,
   samesideloss,
   isBallComingFromBackForPlayer,
@@ -44,6 +48,52 @@ export function opponentCanChangePath(player, ball, theOtherPlayer) {
   }
 
   return mayChange;
+}
+
+function urgentBlockTarget(player, opponent, contact, frame) {
+  if (defense !== 4 || !capability.fancy || !capability.block) return null;
+  if (player.state !== 0 || player.isCollisionWithBallHappened) return null;
+  if (player.attack.approach || player.attack.frontFrames > 0) return null;
+  if (Math.abs(player.x - GROUND_HALF_WIDTH) > BLOCK_RANGE) return null;
+
+  const opponentSteps = frame + (opponent.isPlayer2 ? 1 : 0);
+  const canSmash =
+    opponent.state === 2 || (opponent.state === 1 && opponentSteps > 0);
+  if (!canSmash) return null;
+  const opponentY = playerYpredictNow(opponent, opponentSteps - 1);
+  if (opponentY >= PLAYER_TOUCHING_GROUND_Y_COORD) return null;
+  if (contact.y >= NET_PILLAR_TOP_TOP_Y_COORD || sameside(player, contact.x))
+    return null;
+  if (Math.abs(contact.x - GROUND_HALF_WIDTH) > PLAYER_HALF_LENGTH) return null;
+  if (!canReachX(opponent, contact.x, 0)) return null;
+
+  const shotSpeed = Math.abs(contact.predict[3][0].xVelocity);
+  if (frame * shotSpeed > BLOCK_RANGE) return null;
+
+  let target = null;
+  for (const direction of [3, 5]) {
+    const shot = contact.predict[direction];
+    const entry = shot.find((point) => sameside(player, point.x));
+    if (entry?.x === GROUND_HALF_WIDTH) return null;
+    if (!samesideloss(player, shot[shot.length - 1].x)) continue;
+    let jumpX = null;
+    let canWait = false;
+    for (let i = 0; i < shot.length - 1; i++) {
+      const point = shot[i];
+      if (!isBallComingFromFrontForPlayer(player, point.xVelocity)) break;
+      if (!sameside(player, point.x)) continue;
+      if (Math.abs(point.x - GROUND_HALF_WIDTH) > BLOCK_RANGE) break;
+      const steps = frame + i + 2;
+      if (!canReachX(player, point.x, steps)) continue;
+      if (Math.abs(heightFromGround(steps) - point.y) <= PLAYER_HALF_LENGTH)
+        jumpX ??= point.x;
+      if (point.y >= heightFromGround(steps - 1) - PLAYER_HALF_LENGTH)
+        canWait = true;
+    }
+    if (canWait && jumpX === null) return null;
+    if (!canWait && jumpX !== null) target ??= jumpX;
+  }
+  return target;
 }
 
 export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
@@ -110,6 +160,16 @@ export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
         theOtherPlayer.state > 0 &&
         !theOtherPlayer.isCollisionWithBallHappened
       ) {
+        const blockX = urgentBlockTarget(
+          player,
+          theOtherPlayer,
+          copyball,
+          frame
+        );
+        if (blockX !== null) {
+          userInput.yDirection = -1;
+          return blockX;
+        }
         break;
       }
     } else {

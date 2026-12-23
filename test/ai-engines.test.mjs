@@ -460,6 +460,77 @@ test('block forecasts require reach, legal entry height and a net distance of at
   }
 });
 
+function netShot(right, distance, y) {
+  const side = right ? 1 : -1;
+  const game = new LatestPhysics(!right, right);
+  const player = right ? game.player2 : game.player1;
+  const opponent = right ? game.player1 : game.player2;
+  player.x = 216 + distance * side;
+  Object.assign(opponent, {
+    x: 216 - 32 * side,
+    y: right ? 174 : 163,
+    yVelocity: right ? -11 : -10,
+    state: 1,
+  });
+  Object.assign(game.ball, {
+    x: 216 + 44 * side,
+    y,
+    xVelocity: -10 * side,
+    yVelocity: -6,
+    frame: 100,
+  });
+  return { game, player };
+}
+
+test('anticipate a fast net shot only within the 80px block range', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  t.after(() => configure(DEFAULT_CAPS, 0, 4));
+  for (const right of [false, true]) {
+    for (const [distance, caps, mode, jump] of [
+      [80, {}, 4, true],
+      [81, {}, 4, false],
+      [80, { block: false }, 4, false],
+      [80, { fancy: false }, 4, false],
+      [80, {}, 3, false],
+    ]) {
+      configure({ ...DEFAULT_CAPS, ...caps }, 0, mode);
+      const { game } = netShot(right, distance, 118);
+      const input = advanceAI(game)[Number(right)];
+      assert.equal(input.yDirection, jump ? -1 : 0);
+      assert.equal(input.powerHit, 0);
+    }
+  }
+});
+
+test('jump on the last possible frame for a 32px block and skip a 33px miss', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  for (const right of [false, true]) {
+    for (const [y, jumpAt] of [
+      [117, -1],
+      [118, 0],
+      [126, 1],
+    ]) {
+      const { game, player } = netShot(right, 80, y);
+      const { ball } = game;
+      const side = right ? 1 : -1;
+      for (let i = 0; i <= 8; i++) {
+        const keys = [{}, {}];
+        keys[Number(!right)] = {
+          xDirection: i >= 4 ? side : 0,
+          yDirection: 0,
+          powerHit: Number(i === 4),
+        };
+        game.runEngineForNextFrame(keys);
+        if (i < 2) assert.equal(player.y < 244, jumpAt >= 0 && i >= jumpAt);
+        if (i === 4)
+          assert.deepEqual([ball.xVelocity, ball.yVelocity], [20 * side, 0]);
+      }
+      assert.equal(player.isCollisionWithBallHappened, jumpAt >= 0);
+      if (jumpAt >= 0) assert.equal(player.y - ball.y, 32);
+    }
+  }
+});
+
 test('anti-block rejects an early flat approach before takeoff only inside its guard zone', async (t) => {
   const { planAttack } = await load('ai/attack.js');
   t.mock.method(Math, 'random', () => 0);
