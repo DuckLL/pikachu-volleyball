@@ -7,6 +7,7 @@ import {
   NET_PILLAR_TOP_BOTTOM_Y_COORD,
   PLAYER_HALF_LENGTH,
   PLAYER_LENGTH,
+  PLAYER_TOUCHING_GROUND_Y_COORD,
 } from './constants.js';
 import { scoreAirCombo, planRearCombo } from './fancy.js';
 import {
@@ -25,6 +26,7 @@ import {
   isBallComingFromBackForPlayer,
   isBallComingFromFrontForPlayer,
   playerYpredictNow,
+  pressuresDive,
   sameside,
   samesideloss,
 } from './prediction.js';
@@ -237,11 +239,20 @@ function planUpcomingAttack(player, ball, theOtherPlayer, userInput) {
     }
   }
   const plan = trial.attack;
-  if (!plan.approach) return;
+  if (!plan.approach) {
+    const frame = firstCounterFrame(trial, ball, theOtherPlayer, userInput);
+    if (frame < 1) return;
+    plan.approach = { counter: true };
+    plan.framesUntilHit = frame;
+    plan.targetX = ball.path[frame].x;
+  }
   Object.assign(player.attack, {
     approach: {
       ...plan.approach,
-      waitForContact: plan.fancy || player.isCollisionWithBallHappened,
+      waitForContact:
+        plan.approach.counter ||
+        plan.fancy ||
+        player.isCollisionWithBallHappened,
       holdingBall: player.isCollisionWithBallHappened,
     },
     framesUntilHit: plan.framesUntilHit,
@@ -255,6 +266,68 @@ function planUpcomingAttack(player, ball, theOtherPlayer, userInput) {
     fancy: false,
   });
   userInput.yDirection = -1;
+}
+
+function firstCounterFrame(player, ball, opponent, userInput) {
+  const { attack } = player;
+  if (
+    !capability.fancy ||
+    player.state !== 0 ||
+    player.isCollisionWithBallHappened ||
+    attack.framesUntilSecondHit >= 0 ||
+    attack.frontFrames > 0 ||
+    attack.juke ||
+    userInput.powerHit ||
+    userInput.yDirection ||
+    !ball.isPowerHit ||
+    !isBallComingFromFrontForPlayer(player, ball.xVelocity) ||
+    !samesideloss(player, ball.expectedLandingPointX) ||
+    !cancatch(player, ball)
+  )
+    return -1;
+  const frame = ball.path.findIndex(
+    (point, t) =>
+      canReachX(player, point.x, t + 1) &&
+      Math.abs(playerYpredictNow(player, t) - point.y) <= PLAYER_HALF_LENGTH
+  );
+  if (frame < 1 || counterShot(player, ball, opponent, frame) === null)
+    return -1;
+  return frame;
+}
+
+function counterShot(player, ball, opponent, frame) {
+  const point = ball.path[frame];
+  if (
+    !ball.isPowerHit ||
+    !isBallComingFromFrontForPlayer(player, point.xVelocity) ||
+    point.x === GROUND_HALF_WIDTH ||
+    opponent.state < 1 ||
+    opponent.state > 2 ||
+    playerYpredictNow(player, frame) >= PLAYER_TOUCHING_GROUND_Y_COORD ||
+    playerYpredictNow(opponent, frame + (opponent.isPlayer2 ? 1 : 0) - 1) >=
+      PLAYER_TOUCHING_GROUND_Y_COORD ||
+    (!capability.block && Math.abs(point.x - GROUND_HALF_WIDTH) < 72)
+  )
+    return null;
+  const opponentYAtDecision = playerYpredictNow(opponent, frame - 1);
+  for (const direction of [5, 4, 3]) {
+    if (!canHitX(player, point.x, frame, direction)) continue;
+    const shot = point.predict[direction];
+    if (
+      !viableSetFinish(player, opponent, shot, frame) ||
+      (direction === 3 &&
+        avoidFlatShot(player, opponent, shot, frame, opponentYAtDecision))
+    )
+      continue;
+    if (
+      !canReturnSmash(opponent, shot, frame) ||
+      (direction === 3 &&
+        pressuresDive(opponent, shot, frame) &&
+        !canblockOtherPlayer(opponent, shot, frame))
+    )
+      return direction;
+  }
+  return null;
 }
 
 function approachAt(player, ball, contact, frame) {
@@ -385,12 +458,18 @@ function plannedTrajectory(ball, attack) {
 }
 
 // Do not start a run-up for a flat shot that anti-block would replace.
-function avoidFlatShot(player, opponent, trajectory, frame) {
+function avoidFlatShot(
+  player,
+  opponent,
+  trajectory,
+  frame,
+  opponentY = opponent.y
+) {
   if (!capability.anti_block || !inAntiBlockZone(opponent)) return false;
   const velocity = (player.state === 0 ? JUMP_SPEED : player.yVelocity) + frame;
   return (
     velocity < 0 &&
-    ((velocity < EARLY_SMASH_VELOCITY && opponent.y >= 228) ||
+    ((velocity < EARLY_SMASH_VELOCITY && opponentY >= 228) ||
       canblockOtherPlayer(opponent, trajectory, frame))
   );
 }
@@ -527,19 +606,38 @@ export function finishRoute(player, ball, opponent, userInput, takeOff) {
 export function executeAttack(player, ball, theOtherPlayer, userInput) {
   const { attack } = player;
   const plannedHit = attack.approach && attack.framesUntilHit === 0;
+  let earlyCounter = null;
   if (plannedHit) {
     const approach = attack.approach;
     attack.approach = null;
     attack.framesUntilHit = -1;
     const contact = ball.path[0];
+    const contactY = playerYpredictNow(player, 0);
     if (
       !canReachX(player, ball.x, 1) ||
       player.isCollisionWithBallHappened ||
-      Math.abs(playerYpredictNow(player, 0) - ball.y) > PLAYER_HALF_LENGTH
+      Math.abs(contactY - ball.y) > PLAYER_HALF_LENGTH ||
+      (approach.counter && contactY >= PLAYER_TOUCHING_GROUND_Y_COORD)
     ) {
       return;
     }
-    scoreContact(player, ball, theOtherPlayer, 0, approach, 100);
+    if (!approach.counter) {
+      scoreContact(player, ball, theOtherPlayer, 0, approach, 100);
+    } else if (scoreAirCombo(player, contact, theOtherPlayer, 0, 100, 0) >= 0) {
+      attack.direction = counterShot(player, ball, theOtherPlayer, 0);
+      if (
+        capability.anti_block &&
+        inAntiBlockZone(theOtherPlayer) &&
+        player.yVelocity < EARLY_SMASH_VELOCITY
+      ) {
+        earlyCounter = attack.direction;
+        if (earlyCounter === null) {
+          userInput.xDirection = requiredHitStep(player, ball.x);
+          return;
+        }
+      }
+      if (attack.direction !== null) attack.framesUntilHit = 0;
+    }
     if (
       attack.direction === null ||
       !canHitX(player, ball.x, 0, attack.direction)
@@ -567,6 +665,8 @@ export function executeAttack(player, ball, theOtherPlayer, userInput) {
         executeFollowUp(player, ball, contact, theOtherPlayer);
       } else {
         adjustInitialHit(player, ball, contact, theOtherPlayer, userInput);
+        const reaimedUp = attack.direction < 2;
+        if (earlyCounter !== null && reaimedUp) attack.direction = earlyCounter;
       }
     } else {
       if (

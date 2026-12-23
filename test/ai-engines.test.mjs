@@ -502,6 +502,133 @@ test('anti-block rejects an early flat approach before takeoff only inside its g
   }
 });
 
+test('jump to counter a deep smash and wait until contact to choose the shot', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  t.after(() => configure(DEFAULT_CAPS, 0, 4));
+  for (const right of [false, true]) {
+    for (const fancy of [false, true]) {
+      configure({ ...DEFAULT_CAPS, fancy }, 0, 4);
+      const game = new LatestPhysics(!right, right);
+      const player = right ? game.player2 : game.player1;
+      const opponent = right ? game.player1 : game.player2;
+      const { ball } = game;
+      Object.assign(player, { x: right ? 320 : 112, cooldown: 4 });
+      Object.assign(opponent, {
+        x: right ? 168 : 264,
+        y: 108,
+        yVelocity: 0,
+        state: 1,
+      });
+      Object.assign(ball, {
+        x: right ? 232 : 200,
+        y: 48,
+        xVelocity: right ? 10 : -10,
+        yVelocity: 7,
+        frame: 100,
+        isPowerHit: true,
+      });
+
+      const contact = right ? 8 : 7;
+      for (let i = 0; i < contact; i++) {
+        const input = advanceAI(game)[Number(right)];
+        assert.equal(input.powerHit, 0);
+        assert.equal(player.attack.direction, null);
+        assert.equal(player.isCollisionWithBallHappened, false);
+      }
+      assert.equal(player.state, fancy ? 1 : 0);
+      const hit = advanceAI(game)[Number(right)];
+      assert.equal(player.isCollisionWithBallHappened, fancy);
+      assert.equal(hit.powerHit, Number(fancy));
+      if (fancy) {
+        assert.equal(ball.xVelocity, right ? -20 : 20);
+        assert.equal(ball.yVelocity, 0);
+      }
+    }
+  }
+});
+
+test('skip an early counter if the opponent will land in the anti-block zone', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const game = new LatestPhysics(false, true);
+  const { player1, player2, ball } = game;
+  Object.assign(player1, { x: 178, y: 153, yVelocity: 10, state: 2 });
+  Object.assign(player2, { x: 290, cooldown: 4 });
+  Object.assign(ball, {
+    x: 172,
+    y: 97,
+    xVelocity: 10,
+    yVelocity: 6,
+    frame: 100,
+    isPowerHit: true,
+  });
+  for (let i = 0; i <= 10; i++) {
+    const input = advanceAI(game)[1];
+    assert.equal(input.powerHit, 0);
+    assert.equal(player2.y, 244);
+  }
+  assert.ok(player2.isCollisionWithBallHappened && !ball.isPowerHit);
+});
+
+test('re-aiming a live counter keeps a safe drive instead of an early up smash', (t) => {
+  t.mock.method(Math, 'random', mulberry32(3));
+  setCustomRng(() => 0.5);
+  t.after(() => setCustomRng(null));
+  const game = new LatestPhysics(true, false);
+  const { player1, player2, ball } = game;
+  player1.x = 172;
+  Object.assign(player2, { x: 284, y: 153, yVelocity: 10, state: 2 });
+  Object.assign(ball, {
+    x: 306,
+    y: 126,
+    xVelocity: -20,
+    yVelocity: 0,
+    frame: 100,
+    isPowerHit: true,
+  });
+  for (let i = 0; i < 5; i++) {
+    advanceAI(game);
+    assert.equal(player1.attack.direction, null);
+  }
+  const shot = advanceAI(game)[0];
+  assert.equal(shot.powerHit, 1);
+  assert.equal(shot.yDirection, 0);
+  assert.equal(ball.xVelocity, 20);
+  assert.equal(ball.yVelocity, 0);
+});
+
+test('a flat counter to the back corner can force a diving save', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  t.after(() => configure(DEFAULT_CAPS, 0, 4));
+  for (const diving of [false, true]) {
+    configure({ ...DEFAULT_CAPS, diving }, 0, 4);
+    const game = new LatestPhysics(true, true);
+    const { player1, player2, ball } = game;
+    Object.assign(player1, { x: 172, y: 109, yVelocity: -1, state: 1 });
+    Object.assign(player2, { x: 320, cooldown: 4 });
+    Object.assign(ball, {
+      x: 240,
+      y: 40,
+      xVelocity: 10,
+      yVelocity: 7,
+      frame: 100,
+      isPowerHit: true,
+    });
+
+    for (let i = 0; i < 8; i++) advanceAI(game);
+    assert.ok(player2.isCollisionWithBallHappened && ball.isPowerHit);
+    assert.deepEqual([ball.xVelocity, ball.yVelocity], [-20, 0]);
+    for (let i = 0; i < 16; i++) advanceAI(game);
+    assert.equal(player1.isCollisionWithBallHappened, diving);
+    if (diving) {
+      assert.equal(player1.state, 3);
+      assert.ok(!ball.isPowerHit && ball.yVelocity < 0);
+    } else {
+      assert.equal(game.runEngineForNextFrame([{}, {}]), true);
+      assert.equal(ball.punchEffectX, 40);
+    }
+  }
+});
+
 test('the opponent only gets moves remaining in the current frame', async () => {
   const { cantouchOtherPlayer, cantouchSelf } = await load('ai/prediction.js');
   const { player1, player2 } = new LatestPhysics(false, false);

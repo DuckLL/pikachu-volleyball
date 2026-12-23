@@ -182,7 +182,7 @@ export function canblockOtherPlayer(otherPlayer, predict, contactFrame = 0) {
   return false;
 }
 
-export function canReturnSmash(opponent, trajectory) {
+export function canReturnSmash(opponent, trajectory, contactFrame = 0) {
   const recovering = opponent.state >= 3;
   const locked = recovering ? stepsUntilJump(opponent) : 0;
   const x = opponent.state === 3 ? divePositionX(opponent, locked) : opponent.x;
@@ -193,11 +193,12 @@ export function canReturnSmash(opponent, trajectory) {
       : locked + 1;
   for (let i = 0; i < trajectory.length - 1; i++) {
     const point = trajectory[i];
-    if (cantouchOtherPlayer(opponent, point, i + 1)) return true;
+    const frame = contactFrame + i + 1;
+    if (cantouchOtherPlayer(opponent, point, frame)) return true;
     if (!sameside(opponent, point.x)) continue;
 
     // Launch moves 6px. Each of the next 12 steps gains 2px over running.
-    const steps = i + 1 + (opponent.isPlayer2 ? 1 : 0);
+    const steps = frame + (opponent.isPlayer2 ? 1 : 0);
     const gap =
       Math.abs(point.x - x) - PLAYER_HALF_LENGTH - 6 * (steps - locked);
     const first = Math.max(1, Math.ceil(gap / 2));
@@ -208,6 +209,34 @@ export function canReturnSmash(opponent, trajectory) {
     }
   }
   return false;
+}
+
+export function pressuresDive(opponent, trajectory, contactFrame) {
+  const pending = opponent.isPlayer2 ? 1 : 0;
+  const back = opponent.isPlayer2 ? 1 : -1;
+  const landing = Math.floor(groundCrossing(opponent));
+  if (opponent.yVelocity + contactFrame + pending <= 0) return false;
+  if (back * (trajectory[0].x - opponent.x) > 0) return false;
+  return trajectory.some((point, i) => {
+    if (
+      i === trajectory.length - 1 ||
+      point.y < PLAYER_TOUCHING_GROUND_Y_COORD - PLAYER_HALF_LENGTH
+    )
+      return false;
+    if (back * (point.x - GROUND_HALF_WIDTH) <= GROUND_HALF_WIDTH / 2)
+      return false;
+    const chase = i + 1 + pending;
+    const beyondRun =
+      back * (point.x - opponent.x) - PLAYER_HALF_LENGTH - 6 * chase;
+    const diveSteps = Math.min(12, contactFrame + chase - landing - 1);
+    const extraDiveReach = 2 * diveSteps;
+    const oneDiveStep = 8;
+    return (
+      diveSteps > 0 &&
+      beyondRun > 0 &&
+      beyondRun <= extraDiveReach + oneDiveStep
+    );
+  });
 }
 
 export function cantouchSelf(player, point, frame) {
