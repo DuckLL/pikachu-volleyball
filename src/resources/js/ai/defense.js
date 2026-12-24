@@ -9,6 +9,7 @@ import {
   BLOCK_RANGE,
   heightFromGround,
   isBallComingFromFrontForPlayer,
+  isTargetInFrontOfOriginForPlayer,
   sameside,
   samesideloss,
   isBallComingFromBackForPlayer,
@@ -68,32 +69,65 @@ function urgentBlockTarget(player, opponent, contact, frame) {
   if (!canReachX(opponent, contact.x, 0)) return null;
 
   const shotSpeed = Math.abs(contact.predict[3][0].xVelocity);
-  if (frame * shotSpeed > BLOCK_RANGE) return null;
+  const stepsUntilHit = frame + 1;
+  const maxJumpStepsAtHit = Math.floor(BLOCK_RANGE / shotSpeed) + 1;
+  if (stepsUntilHit > maxJumpStepsAtHit) return null;
 
-  let target = null;
-  for (const direction of [3, 5]) {
+  const shots = [];
+  for (const direction of [3, 5, 2, 4]) {
     const shot = contact.predict[direction];
-    const entry = shot.find((point) => sameside(player, point.x));
-    if (entry?.x === GROUND_HALF_WIDTH) return null;
-    if (!samesideloss(player, shot[shot.length - 1].x)) continue;
-    let jumpX = null;
-    let canWait = false;
+    const moving = direction % 2 === 1;
+    if (moving) {
+      const entry = shot.find((point) => sameside(player, point.x));
+      if (entry?.x === GROUND_HALF_WIDTH) return null;
+    }
+    if (samesideloss(player, shot[shot.length - 1].x))
+      shots.push({ shot, moving });
+  }
+  let mostFastBlocks = 0;
+  let best;
+  for (
+    let jumpStepsAtHit = maxJumpStepsAtHit;
+    jumpStepsAtHit >= 0;
+    jumpStepsAtHit--
+  ) {
+    const option = blockCoverage(player, shots, stepsUntilHit, jumpStepsAtHit);
+    if (option.fastBlocks >= mostFastBlocks) {
+      mostFastBlocks = option.fastBlocks;
+      best = option;
+    } else if (option.reachable > best.reachable) {
+      best = option;
+    }
+  }
+  return best.jumpStepsAtHit === stepsUntilHit ? best.targetX : null;
+}
+
+function blockCoverage(player, shots, stepsUntilHit, jumpStepsAtHit) {
+  let reachable = 0;
+  let fastBlocks = 0;
+  let targetX = null;
+  for (const { shot, moving } of shots) {
     for (let i = 0; i < shot.length - 1; i++) {
       const point = shot[i];
       if (!isBallComingFromFrontForPlayer(player, point.xVelocity)) break;
-      if (!sameside(player, point.x)) continue;
-      if (Math.abs(point.x - GROUND_HALF_WIDTH) > BLOCK_RANGE) break;
-      const steps = frame + i + 2;
-      if (!canReachX(player, point.x, steps)) continue;
-      if (Math.abs(heightFromGround(steps) - point.y) <= PLAYER_HALF_LENGTH)
-        jumpX ??= point.x;
-      if (point.y >= heightFromGround(steps - 1) - PLAYER_HALF_LENGTH)
-        canWait = true;
+      const framesAfterHit = i + 1;
+      const towardNet = isTargetInFrontOfOriginForPlayer(
+        player,
+        player.x,
+        point.x
+      );
+      const moveSteps = framesAfterHit + (towardNet ? stepsUntilHit : 0);
+      if (!canReachX(player, point.x, moveSteps)) continue;
+      const jumpY = heightFromGround(jumpStepsAtHit + framesAfterHit);
+      if (Math.abs(jumpY - point.y) > PLAYER_HALF_LENGTH) continue;
+      reachable++;
+      if (moving && Math.abs(point.x - GROUND_HALF_WIDTH) <= BLOCK_RANGE)
+        fastBlocks++;
+      targetX ??= point.x;
+      break;
     }
-    if (canWait && jumpX === null) return null;
-    if (!canWait && jumpX !== null) target ??= jumpX;
   }
-  return target;
+  return { reachable, fastBlocks, targetX, jumpStepsAtHit };
 }
 
 export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
