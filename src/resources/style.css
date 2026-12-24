@@ -839,6 +839,12 @@ body:has(#about-box:not(.hidden)) #touch-controls:not(.layout-active) {
   font-size: 18px;
   line-height: 1.15;
 }
+/* "스파이크" in one line */
+:lang(ko) .touch-btn.touch-hit,
+:lang(ko) #touch-controls[data-extra='down+hit'] .touch-extra {
+  padding: 0;
+  font-size: calc(var(--hit-size) / 5.5);
+}
 .touch-key-name {
   font-size: 14px;
   font-weight: normal;
