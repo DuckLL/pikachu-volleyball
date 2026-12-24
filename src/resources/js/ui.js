@@ -246,6 +246,9 @@ export function setUpUI(pikaVolley, ticker) {
         pikaVolley.winningScore = 15;
         break;
     }
+    if (options.speed || options.winningScore) {
+      replaySaver.recordOptions(pikaVolley.optionsForReplay);
+    }
   };
 
   /**
@@ -395,24 +398,12 @@ function setUpBtns(pikaVolley, ticker, applyAndSaveOptions) {
   const fastSpeedBtn = document.getElementById('fast-speed-btn');
   slowSpeedBtn.addEventListener('click', () => {
     applyAndSaveOptions({ speed: 'slow' });
-    replaySaver.recordOptions({
-      speed: 'slow',
-      winningScore: pikaVolley.winningScore,
-    });
   });
   mediumSpeedBtn.addEventListener('click', () => {
     applyAndSaveOptions({ speed: 'medium' });
-    replaySaver.recordOptions({
-      speed: 'medium',
-      winningScore: pikaVolley.winningScore,
-    });
   });
   fastSpeedBtn.addEventListener('click', () => {
     applyAndSaveOptions({ speed: 'fast' });
-    replaySaver.recordOptions({
-      speed: 'fast',
-      winningScore: pikaVolley.winningScore,
-    });
   });
 
   const winningScore5Btn = document.getElementById('winning-score-5-btn');
@@ -467,15 +458,6 @@ function setUpBtns(pikaVolley, ticker, applyAndSaveOptions) {
       return;
     }
     applyAndSaveOptions({ winningScore: '5' });
-    replaySaver.recordOptions({
-      speed:
-        pikaVolley.normalFPS === 30
-          ? 'fast'
-          : pikaVolley.normalFPS === 25
-          ? 'medium'
-          : 'slow',
-      winningScore: 5,
-    });
   });
   winningScore10Btn.addEventListener('click', () => {
     if (winningScore10Btn.classList.contains('selected')) {
@@ -505,15 +487,6 @@ function setUpBtns(pikaVolley, ticker, applyAndSaveOptions) {
       return;
     }
     applyAndSaveOptions({ winningScore: '10' });
-    replaySaver.recordOptions({
-      speed:
-        pikaVolley.normalFPS === 30
-          ? 'fast'
-          : pikaVolley.normalFPS === 25
-          ? 'medium'
-          : 'slow',
-      winningScore: 10,
-    });
   });
   winningScore15Btn.addEventListener('click', () => {
     if (winningScore15Btn.classList.contains('selected')) {
@@ -543,15 +516,6 @@ function setUpBtns(pikaVolley, ticker, applyAndSaveOptions) {
       return;
     }
     applyAndSaveOptions({ winningScore: '15' });
-    replaySaver.recordOptions({
-      speed:
-        pikaVolley.normalFPS === 30
-          ? 'fast'
-          : pikaVolley.normalFPS === 25
-          ? 'medium'
-          : 'slow',
-      winningScore: 15,
-    });
   });
   noticeOKBtn1.addEventListener('click', () => {
     if (!noticeBox1.classList.contains('hidden')) {

@@ -64,9 +64,15 @@ class ReplaySaver {
     this.frameCounter++;
   }
 
-  cleanRecord() {
+  /**
+   * Start a new record under the options in effect now
+   * @param {Options} options
+   */
+  cleanRecord(options) {
     this.inputs = [];
+    this.chats = [];
     this.frameCounter = 0;
+    this.options = [[0, options]];
   }
 
   /**

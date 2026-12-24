@@ -560,7 +560,7 @@ export class PikachuVolleyball {
     this.view.menu.visible = false;
     this.view.game.visible = false;
     this.state = this.intro;
-    replaySaver.cleanRecord();
+    replaySaver.cleanRecord(this.optionsForReplay);
     const roomId = 'DuckLL_AI_' + this.aiVersion + '_' + true_rand();
     replaySaver.recordRoomID(roomId);
     const customRng = seedrandom.alea(roomId.slice(10));
@@ -597,6 +597,15 @@ export class PikachuVolleyball {
    */
   get isInGame() {
     return this.state !== this.intro && this.state !== this.menu;
+  }
+
+  /** @return {import('./replay/replay_saver.js').Options} */
+  get optionsForReplay() {
+    const speeds = { 20: 'slow', 25: 'medium', 30: 'fast' };
+    return {
+      speed: speeds[this.normalFPS],
+      winningScore: this.winningScore,
+    };
   }
 
   /** @return {boolean} */
