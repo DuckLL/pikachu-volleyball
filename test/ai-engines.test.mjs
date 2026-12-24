@@ -502,6 +502,36 @@ test('anticipate a fast net shot only within the 80px block range', (t) => {
   }
 });
 
+test('guard a thunder follow-up before jumping for a possible flat smash', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const game = new LatestPhysics(true, false);
+  const { player1, player2, ball } = game;
+  player1.x = 184;
+  Object.assign(player2, { x: 254, y: 163, yVelocity: -10, state: 1 });
+  Object.assign(ball, {
+    x: 250,
+    y: 130,
+    xVelocity: -4,
+    yVelocity: -8,
+    frame: 100,
+  });
+  const step = (xDirection, yDirection = 0, powerHit = 0) => {
+    const keys = [{}, { xDirection, yDirection, powerHit }];
+    game.runEngineForNextFrame(keys);
+    return keys[0];
+  };
+
+  assert.equal(step(0, 1, 1).yDirection, 0);
+  assert.equal(player1.x, 184);
+  step(-1);
+  step(-1);
+  step(0, 1, 1);
+  assert.deepEqual([ball.x, ball.y, ball.yVelocity], [216, 151, 62]);
+  step(-1);
+  assert.equal(player1.isCollisionWithBallHappened, true);
+  assert.equal(player1.y - ball.y, 31);
+});
+
 test('jump on the last possible frame for a 32px block and skip a 33px miss', (t) => {
   t.mock.method(Math, 'random', () => 0.5);
   for (const right of [false, true]) {
