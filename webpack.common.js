@@ -47,6 +47,7 @@ module.exports = {
         'main',
         'dark_color_scheme',
         'is_embedded_in_other_website',
+        'service_worker', // production only
       ],
       chunksSortMode: 'manual',
       minify: {
@@ -63,6 +64,7 @@ module.exports = {
         'main',
         'dark_color_scheme',
         'is_embedded_in_other_website',
+        'service_worker', // production only
       ],
       chunksSortMode: 'manual',
       minify: {
@@ -78,6 +80,7 @@ module.exports = {
         'main',
         'dark_color_scheme',
         'is_embedded_in_other_website',
+        'service_worker', // production only
       ],
       chunksSortMode: 'manual',
       minify: {
