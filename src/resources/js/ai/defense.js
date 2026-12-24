@@ -18,6 +18,7 @@ import {
   isBallComingFromBackForPlayer,
   clampPlayerX,
   canReachX,
+  canHitX,
   canReturnSmash,
   canReachWithImmediateDive,
   canReachWithRunningDive,
@@ -226,12 +227,12 @@ export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
           userInput.yDirection = -1;
           return blockX;
         }
+        const steps = frame + (theOtherPlayer.isPlayer2 ? 1 : 0);
         if (
-          player.isPlayer2 &&
           theOtherPlayer.state <= 2 &&
-          (frame > 0 || theOtherPlayer.state === 2) &&
-          copyball.x < GROUND_HALF_WIDTH &&
-          playerYpredictNow(theOtherPlayer, frame - 1) <
+          (steps > 0 || theOtherPlayer.state === 2) &&
+          side * (copyball.x - GROUND_HALF_WIDTH) < 0 &&
+          playerYpredictNow(theOtherPlayer, steps - 1) <
             PLAYER_TOUCHING_GROUND_Y_COORD
         )
           strikeFrame = frame;
@@ -264,37 +265,46 @@ export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
     player.state < 1 ||
     player.state > 2 ||
     player.isCollisionWithBallHappened ||
-    ball.x >= GROUND_HALF_WIDTH ||
+    side * (ball.x - GROUND_HALF_WIDTH) >= 0 ||
     player.y + player.yVelocity >= PLAYER_TOUCHING_GROUND_Y_COORD ||
-    targetX > player.x + 3
+    side * (targetX - player.x) > 3
   )
     return targetX;
 
   return coverDeepFlat(
     player,
-    ball.path[strikeFrame].predict,
+    ball.path[strikeFrame],
+    theOtherPlayer,
     strikeFrame,
     targetX
   );
 }
 
-function coverDeepFlat(player, shots, frame, targetX) {
+function coverDeepFlat(player, contact, opponent, frame, targetX) {
+  const back = player.isPlayer2 ? 1 : -1;
+  const shots = contact.predict;
   const flat = shots[3];
-  if (flat[flat.length - 1].x < GROUND_HALF_WIDTH * 1.5) return targetX;
+  if (
+    back * (flat[flat.length - 1].x - GROUND_HALF_WIDTH) <
+    GROUND_HALF_WIDTH / 2
+  )
+    return targetX;
 
-  const step = targetX < player.x - 3 ? -1 : 0;
+  const step = back * (targetX - player.x) < -3 ? -1 : 0;
   const afterStep = (dx) => ({
     ...player,
-    x: clampPlayerX(player, player.x + 6 * dx),
+    x: clampPlayerX(player, player.x + back * 6 * dx),
     y: player.y + player.yVelocity,
     yVelocity: player.yVelocity + 1,
   });
-  const contactFrameAfterStep = frame - 1;
+  const contactFrameAfterStep = frame - (player.isPlayer2 ? 1 : 0);
   const reaches = (position, shot) =>
     canReturnSmash(position, shot, contactFrameAfterStep);
   const usual = afterStep(step);
   if (reaches(usual, flat)) return targetX;
-  const spikes = [shots[4], shots[5]].filter(
+  const mustMove =
+    opponent.isPlayer2 && !canHitX(opponent, contact.x, frame, 4);
+  const spikes = (mustMove ? [shots[5]] : [shots[4], shots[5]]).filter(
     (shot) =>
       samesideloss(player, shot[shot.length - 1].x) && reaches(usual, shot)
   );

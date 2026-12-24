@@ -1,6 +1,6 @@
 import { planTouch, viableSetFinish, acceptOptionalAttack } from './setup.js';
 import { findRoute, walkingRetouchFrame } from './route.js';
-import { predictSmash } from './trajectory.js';
+import { predictSmash, predictTouch } from './trajectory.js';
 import { true_rand } from '../rand.js';
 import { capability, delay } from '../ui.js';
 import {
@@ -40,6 +40,7 @@ import {
 const FRONT_COURT_LIMIT = 50;
 const MID_COURT_LIMIT = 144;
 const NET_BLOCK_RISK = 2;
+const LOW_COUNTER_MAX_Y = PLAYER_TOUCHING_GROUND_Y_COORD - PLAYER_HALF_LENGTH;
 
 function smashContactRisk(opponent, trajectory, contactFrame) {
   let reachable = false;
@@ -625,6 +626,8 @@ export function finishRoute(player, ball, opponent, userInput, takeOff) {
   }
   userInput.powerHit = 1;
   applyAttackDirection(player, ball, opponent, userInput, true);
+  if (attack.framesUntilSecondHit <= 0)
+    avoidLowCounter(player, ball, opponent, userInput);
 }
 
 export function executeAttack(player, ball, theOtherPlayer, userInput) {
@@ -734,6 +737,79 @@ export function executeAttack(player, ball, theOtherPlayer, userInput) {
       userInput.yDirection = 0;
     }
   }
+}
+
+function avoidLowCounter(player, ball, opponent, input) {
+  if (
+    !player.isPlayer2 ||
+    !capability.anti_block ||
+    !input.powerHit ||
+    input.yDirection !== 1 ||
+    player.state < 1 ||
+    player.state > 2 ||
+    player.yVelocity > EARLY_SMASH_VELOCITY ||
+    player.isCollisionWithBallHappened ||
+    opponent.state > 2 ||
+    !samesideloss(player, ball.x)
+  )
+    return;
+
+  const hitX = clampPlayerX(player, player.x + 6 * input.xDirection);
+  if (
+    Math.abs(hitX - ball.x) > PLAYER_HALF_LENGTH ||
+    Math.abs(playerYpredictNow(player, 0) - ball.y) > PLAYER_HALF_LENGTH
+  )
+    return;
+
+  const moving = Math.abs(input.xDirection);
+  const contact = ball.path[0];
+  const shots = contact.predict;
+  const down = shots[4 + moving];
+  if (!samesideloss(opponent, down[down.length - 1].x)) return;
+  // A low return in the first two frames can pass under P2 before landing.
+  const lowTouch = down
+    .slice(0, Math.min(2, down.length - 1))
+    .some(
+      (point, index) =>
+        point.x < GROUND_HALF_WIDTH &&
+        point.xVelocity < 0 &&
+        point.yVelocity > 0 &&
+        point.y > NET_PILLAR_TOP_BOTTOM_Y_COORD &&
+        point.y <= LOW_COUNTER_MAX_Y &&
+        cantouchOtherPlayer(opponent, point, index + 1)
+    );
+  if (!lowTouch) return;
+
+  // Keep the contact step. A normal touch can also send the ball safely over.
+  const options = [
+    [2 + moving, shots[2 + moving]],
+    [moving, shots[moving]],
+    [null, player.state === 1 ? predictTouch(contact, hitX) : null],
+  ];
+  let alternative;
+  for (const [direction, shot] of options) {
+    if (
+      !shot ||
+      !samesideloss(opponent, shot[shot.length - 1].x) ||
+      canblockOtherPlayer(opponent, shot) ||
+      (direction !== null &&
+        direction >= 2 &&
+        avoidFlatShot(player, opponent, shot, 0))
+    )
+      continue;
+    const winner = !canReturnSmash(opponent, shot);
+    if (!alternative || winner) alternative = { direction, winner };
+    if (winner) break;
+  }
+  if (
+    !alternative ||
+    (!alternative.winner && !acceptOptionalAttack(player, ball))
+  )
+    return;
+  const { direction } = alternative;
+  player.attack.direction = direction;
+  input.yDirection = direction === null ? 0 : Math.floor(direction / 2) - 1;
+  if (direction === null) input.powerHit = 0;
 }
 
 function preferMovingFlat(player, ball, opponent) {

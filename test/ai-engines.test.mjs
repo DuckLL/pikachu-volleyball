@@ -753,6 +753,36 @@ test('the first block step keeps all four net smashes in reach', (t) => {
   }
 });
 
+test('P1 jumps in place to reach the standing spike in route9 seed 1655800836, point 22', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const game = new LatestPhysics(true, false);
+  const { player1, player2, ball } = game;
+  player1.x = 160;
+  Object.assign(player2, { x: 248, y: 186, yVelocity: -12, state: 1 });
+  Object.assign(ball, {
+    x: 210,
+    y: 151,
+    xVelocity: 10,
+    yVelocity: -10,
+    frame: 225,
+  });
+
+  advanceAI(game);
+  assert.deepEqual([player1.x, player1.y], [160, 228]);
+  game.runEngineForNextFrame([
+    {},
+    { xDirection: 0, yDirection: 1, powerHit: 1 },
+  ]);
+  assert.deepEqual([ball.xVelocity, ball.yVelocity], [-10, 30]);
+  advanceAI(game);
+  advanceAI(game);
+  assert.equal(player1.isCollisionWithBallHappened, true);
+  assert.deepEqual(
+    [player1.x, player1.y, ball.x, ball.y],
+    [178, 186, 210, 193]
+  );
+});
+
 test('keep the original block step when no stride covers all four smashes', (t) => {
   t.mock.method(Math, 'random', () => 0.5);
   const game = new LatestPhysics(true, false);
@@ -2226,6 +2256,90 @@ test('P2 keeps a winning or covered down-forward and flattens an exposed one', (
   assert.equal(hit(172, 1, 267), 0);
 });
 
+function earlyP2Down({ x, y, playerY, speed, direction, opponentX = 178 }) {
+  const game = new LatestPhysics(false, true);
+  const { player1, player2, ball } = game;
+  player1.x = opponentX;
+  Object.assign(player2, {
+    x: 254,
+    y: playerY,
+    yVelocity: speed,
+    state: 1,
+    cooldown: 18,
+  });
+  Object.assign(player2.attack, {
+    framesUntilHit: 0,
+    targetX: 248,
+    direction,
+  });
+  Object.assign(ball, {
+    x: x + 10,
+    y: y + 9,
+    xVelocity: -10,
+    yVelocity: -9,
+    frame: 100,
+  });
+  return game;
+}
+
+test('P2 keeps an early moving down smash outside a planned route', (t) => {
+  t.mock.method(Math, 'random', () => 0.25);
+  const setup = { x: 216, y: 170, playerY: 213, speed: -14, direction: 5 };
+  const down = earlyP2Down(setup);
+  advanceAI(down);
+  assert.deepEqual([down.ball.xVelocity, down.ball.yVelocity], [-20, 30]);
+  advanceAI(down, { xDirection: 1, yDirection: -1, powerHit: 1 });
+  assert.deepEqual(
+    [down.ball.x, down.ball.y, down.ball.yVelocity],
+    [196, 200, -62]
+  );
+});
+
+test('P2 checks the low counter at the end of a movement route', (t) => {
+  let roll;
+  t.mock.method(Math, 'random', () => roll);
+  for (const [chance, powerHit, yVelocity] of [
+    [0.79, 0, -15],
+    [0.81, 1, 30],
+  ]) {
+    roll = chance;
+    const game = earlyP2Down({
+      x: 216,
+      y: 170,
+      playerY: 213,
+      speed: -14,
+      direction: 3,
+    });
+    const contact = { x: 216, y: 170, xVelocity: -10, yVelocity: -8 };
+    Object.assign(game.player2.attack, {
+      framesUntilHit: -1,
+      framesUntilSecondHit: 0,
+      route: { frame: 2, jumpIn: 1, trajectory: [null, contact] },
+    });
+    const [, input] = advanceAI(game);
+    assert.deepEqual([input.xDirection, input.powerHit], [-1, powerHit]);
+    assert.equal(game.ball.isPowerHit, Boolean(powerHit));
+    assert.equal(game.ball.yVelocity, yVelocity);
+  }
+});
+
+test('P2 keeps standing and moving down smashes outside a planned route', (t) => {
+  t.mock.method(Math, 'random', () => 0.25);
+  const standing = { x: 228, y: 133, playerY: 174, speed: -10, direction: 4 };
+  for (const [setup, xDirection, yVelocity] of [
+    [standing, 0, 30],
+    [{ ...standing, opponentX: 100 }, 0, 30],
+    [{ ...standing, speed: -9 }, 0, 30],
+    [{ ...standing, x: 244, y: 132, speed: -11, direction: 5 }, -1, 30],
+  ]) {
+    const game = earlyP2Down(setup);
+    const [, input] = advanceAI(game);
+    assert.equal(input.xDirection, xDirection);
+    assert.equal(game.ball.yVelocity, yVelocity);
+    assert.equal(game.ball.isPowerHit, true);
+  }
+});
+
 test('P2 can still reach the centre line on a standing spike after an airborne read', (t) => {
   t.mock.method(Math, 'random', () => 0.25);
   const game = new LatestPhysics(false, true);
@@ -2682,5 +2796,39 @@ test('lazy forecasts match v8 through wall, net, ceiling and long flights', asyn
     assert.deepEqual(actual, run(Released));
     if (actual.length > 34)
       assert.equal(actual[34].predict, actual[33].predict);
+  }
+});
+
+test('P1 keeps a deep flat within diving range without conceding the moving spike', (t) => {
+  t.mock.method(Math, 'random', () => 0.25);
+  for (const down of [false, true]) {
+    const game = new LatestPhysics(true, false);
+    const { player1, player2, ball } = game;
+    Object.assign(player1, { x: 184, y: 186, yVelocity: 13, state: 1 });
+    Object.assign(player2, { x: 254, y: 153, yVelocity: -9, state: 1 });
+    Object.assign(ball, {
+      x: 221,
+      y: 158,
+      xVelocity: -1,
+      yVelocity: 17,
+      frame: 3302,
+    });
+    game.runEngineForNextFrame([
+      {},
+      { xDirection: -1, yDirection: Number(down), powerHit: 1 },
+    ]);
+    assert.equal(player1.x, 178);
+    assert.deepEqual([ball.xVelocity, ball.yVelocity], [-20, down ? 36 : 0]);
+    for (let f = 1; f <= (down ? 1 : 12); f++) {
+      assert.equal(
+        game.runEngineForNextFrame([
+          {},
+          { xDirection: 0, yDirection: 0, powerHit: 0 },
+        ]),
+        false
+      );
+    }
+    assert.equal(player1.isCollisionWithBallHappened, true);
+    if (!down) assert.equal(player1.state, 3);
   }
 });
