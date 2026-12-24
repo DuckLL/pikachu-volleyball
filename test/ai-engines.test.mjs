@@ -799,6 +799,77 @@ test('skip an early counter if the opponent will land in the anti-block zone', (
   assert.ok(player2.isCollisionWithBallHappened && !ball.isPowerHit);
 });
 
+test('P1 receives the standing spike after jumping to block at the net', (t) => {
+  t.mock.method(Math, 'random', () => 0.4);
+  const game = new LatestPhysics(true, false);
+  const { player1, player2, ball } = game;
+  player1.x = 172;
+  Object.assign(player2, { x: 248, y: 186, yVelocity: -12, state: 1 });
+  Object.assign(ball, {
+    x: 221,
+    y: 152,
+    xVelocity: 9,
+    yVelocity: -8,
+    frame: 5063,
+  });
+
+  const keys = [{}, { xDirection: 0, yDirection: 1, powerHit: 1 }];
+  game.runEngineForNextFrame(keys);
+  assert.equal(keys[0].yDirection, -1);
+  assert.deepEqual([ball.xVelocity, ball.yVelocity], [-10, 30]);
+  advanceAI(game);
+  const [receive] = advanceAI(game);
+  assert.equal(receive.powerHit, 0);
+  assert.ok(player1.isCollisionWithBallHappened);
+  assert.deepEqual([ball.x, ball.y, ball.xVelocity, ball.yVelocity], [
+    210, 205, 10, -32,
+  ]);
+});
+
+test('a canceled smash steps only when one stride can recover the contact', (t) => {
+  t.mock.method(Math, 'random', () => 0.4);
+  for (const right of [false, true]) {
+    const forward = right ? -1 : 1;
+    const contactX = 216 - forward * 20;
+    for (const gap of [27, 32, 33, 38, 39]) {
+      const game = new LatestPhysics(!right, right);
+      const player = right ? game.player2 : game.player1;
+      const opponent = right ? game.player1 : game.player2;
+      Object.assign(player, {
+        x: contactX - forward * gap,
+        y: 213,
+        yVelocity: -14,
+        state: 1,
+      });
+      Object.assign(player.attack, {
+        framesUntilHit: 0,
+        targetX: contactX,
+        direction: 1,
+      });
+      Object.assign(opponent, {
+        x: 216 + forward * 32,
+        y: 163,
+        yVelocity: -10,
+        state: 2,
+        isCollisionWithBallHappened: true,
+      });
+      Object.assign(game.ball, {
+        x: contactX + forward * 10,
+        y: 174,
+        xVelocity: -forward * 10,
+        yVelocity: 31,
+        frame: 100,
+        isPowerHit: true,
+      });
+
+      const input = advanceAI(game)[Number(right)];
+      assert.equal(input.powerHit, 0);
+      assert.equal(input.xDirection, gap > 32 && gap <= 38 ? forward : 0);
+      assert.equal(player.isCollisionWithBallHappened, gap <= 38);
+    }
+  }
+});
+
 test('re-aiming a live counter keeps a safe drive instead of an early up smash', (t) => {
   t.mock.method(Math, 'random', mulberry32(3));
   setCustomRng(() => 0.5);
