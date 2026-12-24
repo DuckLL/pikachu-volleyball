@@ -1045,39 +1045,58 @@ test('anti-block avoids switching a rising smash to a flat that comes back under
 test('re-aim a down smash only when the standing flat survives a moving counter', (t) => {
   t.mock.method(Math, 'random', () => 0);
   t.after(() => configure(DEFAULT_CAPS, 0, 4));
-  const standingFlat = (x, y, vy, opponentY, opponentV, anti_block = true) => {
+  const standingFlat = (
+    [x, y, yVelocity],
+    {
+      right = true,
+      hitter = [153, -9],
+      receiver = [174, 12],
+      anti_block = true,
+    } = {}
+  ) => {
     configure({ ...DEFAULT_CAPS, anti_block }, 0, 4);
     const game = new LatestPhysics(true, true);
-    const { player1, player2, ball } = game;
-    Object.assign(player1, {
-      x: 172,
-      y: opponentY,
-      yVelocity: opponentV,
+    const player = right ? game.player2 : game.player1;
+    const opponent = right ? game.player1 : game.player2;
+    Object.assign(opponent, {
+      x: right ? 172 : 260,
+      y: receiver[0],
+      yVelocity: receiver[1],
       state: 1,
     });
-    Object.assign(player2, { x: 248, y: 153, yVelocity: -9, state: 1 });
-    Object.assign(player2.attack, { framesUntilHit: 0, direction: 5 });
-    Object.assign(ball, {
+    Object.assign(player, {
+      x: right ? 248 : 184,
+      y: hitter[0],
+      yVelocity: hitter[1],
+      state: 1,
+    });
+    Object.assign(player.attack, { framesUntilHit: 0, direction: 5 });
+    Object.assign(game.ball, {
       x,
       y,
-      xVelocity: 10,
-      yVelocity: vy,
+      xVelocity: right ? 10 : -10,
+      yVelocity,
       isPowerHit: true,
       frame: 100,
     });
 
-    const [, input] = advanceAI(game);
-    assert.ok(input.powerHit && player2.isCollisionWithBallHappened);
-    return input.xDirection === 0 && ball.yVelocity === 0;
+    const input = advanceAI(game)[Number(right)];
+    assert.ok(input.powerHit && player.isCollisionWithBallHappened);
+    return input.xDirection === 0 && game.ball.yVelocity === 0;
   };
 
-  const atReachLimit = [207, 110, 8, 174, 12];
-  const lateOpponent = [215, 114, 9, 163, 11];
-  const underfoot = [212, 115, 9, 174, 12];
-  assert.equal(standingFlat(...atReachLimit), true);
-  assert.equal(standingFlat(...lateOpponent), true);
-  assert.equal(standingFlat(...underfoot, false), true);
-  assert.equal(standingFlat(...underfoot), false);
+  const atReachLimit = [207, 110, 8];
+  const lateOpponent = [215, 114, 9];
+  const underfoot = [212, 115, 9];
+  assert.equal(standingFlat(atReachLimit), true);
+  assert.equal(standingFlat(lateOpponent, { receiver: [163, 11] }), true);
+  assert.equal(standingFlat(underfoot, { anti_block: false }), true);
+  assert.equal(standingFlat(underfoot), false);
+  assert.equal(standingFlat([225, 105, 9], { right: false }), true);
+  assert.equal(
+    standingFlat([212, 122, 9], { hitter: [174, -11], receiver: [163, 11] }),
+    true
+  );
 });
 
 test('keep a rising flat when the counter can be hit back', (t) => {
