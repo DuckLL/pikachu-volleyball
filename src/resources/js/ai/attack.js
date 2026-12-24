@@ -5,6 +5,7 @@ import { capability, delay } from '../ui.js';
 import {
   GROUND_HALF_WIDTH,
   NET_PILLAR_TOP_BOTTOM_Y_COORD,
+  NET_PILLAR_TOP_TOP_Y_COORD,
   PLAYER_HALF_LENGTH,
   PLAYER_LENGTH,
   PLAYER_TOUCHING_GROUND_Y_COORD,
@@ -464,6 +465,17 @@ function plannedTrajectory(ball, attack) {
   return ball.path[attack.framesUntilHit]?.predict[attack.direction];
 }
 
+function canCounterBeforeDescent(opponent, trajectory, velocity, frame = 0) {
+  if (velocity < EARLY_SMASH_VELOCITY) return false;
+  const steps = Math.min(-velocity, trajectory.length - 1);
+  for (let t = 1; t <= steps; t++) {
+    const point = trajectory[t - 1];
+    if (point.y > NET_PILLAR_TOP_TOP_Y_COORD) break;
+    if (cantouchOtherPlayer(opponent, point, frame + t)) return true;
+  }
+  return false;
+}
+
 // Do not start a run-up for a flat shot that anti-block would replace.
 function avoidFlatShot(
   player,
@@ -477,7 +489,8 @@ function avoidFlatShot(
   return (
     velocity < 0 &&
     ((velocity < EARLY_SMASH_VELOCITY && opponentY >= 228) ||
-      canblockOtherPlayer(opponent, trajectory, frame))
+      canblockOtherPlayer(opponent, trajectory, frame) ||
+      canCounterBeforeDescent(opponent, trajectory, velocity, frame))
   );
 }
 
@@ -820,6 +833,13 @@ function bestSetShot(
     const trajectory = contact.predict[direction];
     const coverX = coverPositions?.[direction % 2];
     if (!viableSetFinish(player, opponent, trajectory, 0, coverX)) continue;
+    if (
+      firstDirection === 2 &&
+      capability.anti_block &&
+      inAntiBlockZone(opponent) &&
+      canCounterBeforeDescent(opponent, trajectory, player.yVelocity)
+    )
+      continue;
     const winner = !canReturnSmash(opponent, trajectory);
     if (best?.winner && !winner) continue;
     if (best?.winner === winner) {
@@ -1009,6 +1029,11 @@ function bypassBlock(player, ball, contact, theOtherPlayer, userInput) {
           continue;
         }
         const trajectory = contact.predict[direction];
+        if (
+          (direction === 2 || direction === 3) &&
+          canCounterBeforeDescent(theOtherPlayer, trajectory, player.yVelocity)
+        )
+          continue;
         if (
           samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x) &&
           trajectory.length <= shortestPath &&

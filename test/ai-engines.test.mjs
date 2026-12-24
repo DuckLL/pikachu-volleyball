@@ -826,6 +826,68 @@ test('re-aiming a live counter keeps a safe drive instead of an early up smash',
   assert.equal(ball.yVelocity, 0);
 });
 
+test('anti-block avoids switching a rising smash to a flat that comes back underfoot', (t) => {
+  t.mock.method(Math, 'random', () => 0.25);
+  for (const right of [false, true]) {
+    const game = new LatestPhysics(true, true);
+    const { player1, player2, ball } = game;
+    const player = right ? player2 : player1;
+    const opponent = right ? player1 : player2;
+    opponent.x = right ? 172 : 290;
+    Object.assign(player, {
+      x: right ? 248 : 184,
+      y: right ? 163 : 153,
+      yVelocity: right ? -10 : -9,
+      state: 1,
+      cooldown: 9,
+    });
+    Object.assign(player.attack, {
+      framesUntilHit: 0,
+      direction: right ? 5 : 4,
+    });
+    Object.assign(ball, {
+      x: right ? 230 : 210,
+      y: right ? 129 : 120,
+      xVelocity: right ? -6 : -10,
+      yVelocity: right ? -7 : -6,
+      frame: 100,
+    });
+    const input = advanceAI(game)[Number(right)];
+    assert.ok(player.isCollisionWithBallHappened && input.powerHit);
+    assert.notEqual(ball.yVelocity, 0);
+  }
+});
+
+test('keep a rising flat when the counter can be hit back', (t) => {
+  t.mock.method(Math, 'random', () => 0.25);
+  const game = new LatestPhysics(true, true);
+  const { player1, player2, ball } = game;
+  Object.assign(player1, {
+    x: 154,
+    y: 174,
+    yVelocity: -11,
+    state: 1,
+    cooldown: 5,
+  });
+  Object.assign(player2, { x: 260, y: 163, yVelocity: 11, state: 2 });
+  Object.assign(ball, {
+    x: 140,
+    y: 128,
+    xVelocity: -20,
+    yVelocity: 5,
+    isPowerHit: true,
+    frame: 419,
+  });
+  for (let frame = 0; frame <= 18; frame++) {
+    const inputs = advanceAI(game);
+    if (frame % 9) continue;
+    const player = frame === 9 ? player2 : player1;
+    const input = inputs[Number(player.isPlayer2)];
+    assert.ok(player.isCollisionWithBallHappened && input.powerHit);
+    assert.equal(ball.yVelocity, 0);
+  }
+});
+
 test('a flat counter to the back corner can force a diving save', (t) => {
   t.mock.method(Math, 'random', () => 0.5);
   t.after(() => configure(DEFAULT_CAPS, 0, 4));
@@ -2007,6 +2069,35 @@ test('a deep ground reception waits for a down smash or leaves a covered set alo
     }
     assert.ok(jump > 4 && hit > jump);
     assert.ok(ball.isPowerHit && ball.yVelocity > 0 && ball.xVelocity < 0);
+  }
+});
+
+test('a set finish avoids a counter underfoot only with anti-block enabled', (t) => {
+  t.mock.method(Math, 'random', () => 0.25);
+  t.after(() => configure(DEFAULT_CAPS, 0, 4));
+  for (const anti_block of [false, true]) {
+    configure({ ...DEFAULT_CAPS, anti_block }, 0, 4);
+    const game = new LatestPhysics(true, false);
+    const { player1, player2, ball } = game;
+    Object.assign(player1, { x: 124, y: 153, yVelocity: -9, state: 1 });
+    Object.assign(player2, { x: 248, y: 228, yVelocity: 16, state: 1 });
+    player1.attack.framesUntilSecondHit = 0;
+    player1.attack.route = {
+      groundSetup: true,
+      frame: 1,
+      trajectory: [{ x: 161, y: 113, xVelocity: 5, yVelocity: -5 }],
+    };
+    Object.assign(ball, {
+      x: 156,
+      y: 119,
+      xVelocity: 5,
+      yVelocity: -6,
+      frame: 1118,
+    });
+    advanceAI(game);
+    assert.ok(player1.isCollisionWithBallHappened);
+    assert.equal(ball.isPowerHit, !anti_block);
+    assert.equal(ball.yVelocity, anti_block ? -15 : 0);
   }
 });
 
