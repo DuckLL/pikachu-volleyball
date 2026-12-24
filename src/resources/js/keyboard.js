@@ -103,6 +103,23 @@ export class PikaKeyboard extends PikaUserInput {
 }
 
 /**
+ * Whether a key press is for the page's control in focus, not for the game:
+ * Enter on a button or link, anything in the settings box (which pauses the
+ * game). The on-screen controls dispatch theirs on window, which has no
+ * closest().
+ * @param {KeyboardEvent} event
+ * @return {boolean}
+ */
+function isForPage(event) {
+  const target = /** @type {Element} */ (event.target);
+  return Boolean(
+    target.closest &&
+      (target.closest('#about-box') ||
+        (event.code === 'Enter' && target.closest('button, a')))
+  );
+}
+
+/**
  * Class representing a key on a keyboard
  * referred to: https://github.com/kittykatattack/learningPixi
  */
@@ -128,7 +145,7 @@ class Key {
    * @param {KeyboardEvent} event
    */
   downHandler(event) {
-    if (event.code === this.value) {
+    if (event.code === this.value && !isForPage(event)) {
       this.isDown = true;
       this.isUp = false;
       event.preventDefault();

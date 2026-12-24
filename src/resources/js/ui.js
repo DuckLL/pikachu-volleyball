@@ -86,6 +86,13 @@ const pauseResumeManager = {
     pikaVolley.paused = true;
   },
   /**
+   * @param {number} reason PauseReason enum
+   * @return {boolean}
+   */
+  has: function (reason) {
+    return this._reasons.has(reason);
+  },
+  /**
    * Resume game
    * @param {PikachuVolleyball} pikaVolley
    * @param {number} reason PauseReason enum
@@ -186,7 +193,19 @@ export function setUpUI(pikaVolley, ticker) {
   setUpBtns(pikaVolley, applyAndSaveOptions);
   setUpToShowDropdownsAndSubmenus(pikaVolley);
 
-  // hide or show menubar if the user presses the "esc" key
+  // A button keeps the focus after it is used, and would then take player 2's
+  // Enter. Leave it only on the buttons that open a menu, for keyboard users.
+  window.addEventListener('click', (event) => {
+    const button = /** @type {Element} */ (event.target).closest('button');
+    if (
+      button &&
+      (event.detail > 0 || !button.matches('.dropdown-btn, .submenu-btn'))
+    ) {
+      button.blur();
+    }
+  });
+
+  // hide or show menubar if the user presses the "esc" key; "P" pauses
   window.addEventListener('keydown', (event) => {
     if (event.code === 'Escape' && !touchSettings) {
       const menuBar = document.getElementById('menu-bar');
@@ -198,9 +217,19 @@ export function setUpUI(pikaVolley, ticker) {
       event.preventDefault();
     } else if (event.code === 'Space') {
       const aboutBox = document.getElementById('about-box');
-      if (aboutBox.classList.contains('hidden')) {
-        event.preventDefault();
+      if (
+        aboutBox.classList.contains('hidden') &&
+        event.target === document.body
+      ) {
+        event.preventDefault(); // it would scroll the page
       }
+    } else if (
+      event.code === 'KeyP' &&
+      !event.repeat &&
+      !(event.ctrlKey || event.metaKey || event.altKey) &&
+      !pauseResumeManager.has(PauseReason.messageBox)
+    ) {
+      document.getElementById('pause-btn').click();
     }
   });
 }
@@ -226,20 +255,26 @@ function setUpBtns(pikaVolley, applyAndSaveOptions) {
   setDisabled([...dropdownBtns, 'about-btn'], false);
 
   const pauseBtn = document.getElementById('pause-btn');
-  pauseBtn.addEventListener('click', () => {
-    if (pauseBtn.classList.toggle('selected')) {
+  const pausedNotice = document.getElementById('paused-notice');
+  const setPaused = (paused) => {
+    pauseBtn.classList.toggle('selected', paused);
+    pausedNotice.classList.toggle('hidden', !paused);
+    if (paused) {
       pauseResumeManager.pause(pikaVolley, PauseReason.pauseBtn);
     } else {
       pauseResumeManager.resume(pikaVolley, PauseReason.pauseBtn);
     }
+  };
+  pauseBtn.addEventListener('click', () => {
+    setPaused(!pauseBtn.classList.contains('selected'));
   });
+  pausedNotice.addEventListener('click', () => setPaused(false));
 
   document.getElementById('restart-btn').addEventListener('click', () => {
     if (pikaVolley.isInGame && !confirmRestart('restart')) {
       return;
     }
-    pauseBtn.classList.remove('selected');
-    pauseResumeManager.resume(pikaVolley, PauseReason.pauseBtn);
+    setPaused(false);
     pikaVolley.restart();
   });
 

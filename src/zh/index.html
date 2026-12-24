@@ -48,7 +48,7 @@
             </button>
             <div id="game-dropdown" class="dropdown">
               <button type="button" id="pause-btn" class="btn">
-                <span class="check">&check; </span>暫停
+                <span class="check">&check; </span>暫停 (P)
               </button>
               <button type="button" id="restart-btn" class="btn">重來</button>
               <a href="./replay/" target="_blank" class="btn">觀看重播</a>
@@ -107,14 +107,14 @@
                   id="sfx-submenu-btn"
                   class="btn submenu-btn"
                 >
-                  SFX &#9654;&#xfe0e;
+                  音效 &#9654;&#xfe0e;
                 </button>
                 <div id="sfx-submenu" class="submenu">
                   <button type="button" id="stereo-btn" class="btn selected">
-                    <span class="check">&check; </span>stereo
+                    <span class="check">&check; </span>立體聲
                   </button>
                   <button type="button" id="mono-btn" class="btn">
-                    <span class="check">&check; </span>mono
+                    <span class="check">&check; </span>單聲道
                   </button>
                   <button type="button" id="sfx-off-btn" class="btn">
                     <span class="check">&check; </span>關
@@ -218,12 +218,9 @@
       </div>
       <div class="if-embedded-in-other-website hidden">
         <div class="limit-width">
-          It seems that you are playing this web version of
-          <span class="no-wrap">Pikachu Volleyball</span>
-          in some foreign website. If you visit the following link directly, you
-          can play the game in a pleasant environment without ads.
+          你似乎正在其他網站中遊玩網頁版皮卡丘打排球。直接前往以下網址，就能在沒有廣告的環境中遊玩。
           <div class="original-address">
-            The original address of this web version of Pikachu Volleyball:<br />
+            網頁版皮卡丘打排球的原始網址：<br />
             <a
               href="https://gorisanson.github.io/pikachu-volleyball/zh/"
               target="_blank"
@@ -677,6 +674,16 @@
             </div>
           </details>
         </div>
+        <div id="menu-hint" class="hidden">
+          <span class="for-keyboard"
+            >1人：按 <b>Z</b> 打左邊，按 <b>Enter</b> 打右邊</span
+          ><span class="for-touch"
+            >1人：你對 AI（左右邊在「觸控設定」切換）</span
+          ><span>2人：觀看 AI 對 AI</span>
+        </div>
+        <button type="button" id="paused-notice" class="hidden">
+          已暫停（按 P 或點這裡繼續）
+        </button>
         <div class="fade-in-box notice hidden" id="notice-box-1">
           <p>
             遊戲分數無法設定成
@@ -684,7 +691,7 @@
             此分數已於先前達到
           </p>
           <button type="button" id="notice-ok-btn-1" class="btn-in-box">
-            OK
+            確定
           </button>
         </div>
         <div class="fade-in-box notice hidden" id="notice-box-2">
@@ -695,7 +702,7 @@
             關閉練習模式
           </p>
           <button type="button" id="notice-ok-btn-2" class="btn-in-box">
-            OK
+            確定
           </button>
         </div>
         <div class="fade-in-box loading hidden" id="loading-box">

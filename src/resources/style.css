@@ -239,6 +239,40 @@ span.check {
 #game-canvas.graphic-soft {
   image-rendering: auto;
 }
+/* Over the canvas: what the menu's choices mean, and that the game is paused */
+#menu-hint,
+#paused-notice {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 100%;
+  border: none;
+  border-radius: 10px;
+  padding: 0.3em 0.8em;
+  background-color: rgba(0, 0, 0, 0.75);
+  color: white;
+  font-size: calc(0.75 * var(--font-size));
+  text-align: center;
+}
+#menu-hint {
+  bottom: 1%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 1.5em;
+  pointer-events: none;
+}
+#paused-notice {
+  top: 25%;
+  cursor: pointer;
+}
+#menu-hint.hidden,
+#paused-notice.hidden,
+:root.touch .for-keyboard,
+:root:not(.touch) .for-touch {
+  display: none;
+}
 .fade-in-box {
   position: absolute;
   display: flex;
@@ -649,7 +683,9 @@ input.toggle-switch:checked + label::before {
   --cell: 64px; /* a pad cell or arrow key */
   --stick: 160px; /* the joystick */
   --hit-size: 120px;
-  text-shadow: 0 0 3px var(--background-color);
+  /* White with a dark outline reads on the page and on the canvas alike */
+  --glyph: white;
+  text-shadow: 0 0 2px black, 0 0 2px black, 0 0 3px black;
 }
 #touch-controls > * {
   pointer-events: auto;
@@ -669,7 +705,8 @@ body:has(#about-box:not(.hidden)) #touch-controls:not(.layout-active) {
   }
 }
 /* Phones held sideways: direction keys about the size of a keyboard's,
-   reaching over the canvas's edge (the controls are translucent). */
+   reaching over the canvas's edge (the controls are translucent) only on
+   small phones. */
 @media only screen and (orientation: landscape) and (max-height: 500px) {
   #touch-controls {
     /* Leave a thumb's clearance below the 44px menu target. */
@@ -677,8 +714,32 @@ body:has(#about-box:not(.hidden)) #touch-controls:not(.layout-active) {
       var(--available-height) - 92px - env(safe-area-inset-top, 0px) -
         env(safe-area-inset-bottom, 0px)
     );
-    --cell: min(88px, calc((var(--room) - 8px) / 3), 14vw);
-    --stick: min(220px, var(--room), 40vw);
+    --cell: min(72px, calc((var(--room) - 8px) / 3), 8.5vw);
+    --stick: min(200px, var(--room), 26vw);
+  }
+  #touch-controls .touch-buttons {
+    flex-direction: column;
+  }
+  #touch-controls:not([data-extra='none']) {
+    --hit-size: min(100px, calc((var(--room) - 8px) / 2));
+  }
+  /* The canvas moves over to the hit buttons, which stack in a narrow column,
+     away from the wider direction controls. */
+  :root.touch #flex-container {
+    --beside-hit: max(
+      0px,
+      min(
+        120px + env(safe-area-inset-left, 0px),
+        100vw - var(--canvas-width) - 8px
+      )
+    );
+    margin-left: var(--beside-hit);
+  }
+  :root.touch
+    body:has(#touch-controls[data-direction-side='left'])
+    #flex-container {
+    margin-left: auto;
+    margin-right: var(--beside-hit);
   }
 }
 /* Phones held upright: hit, the extra button and the direction controls
@@ -697,8 +758,12 @@ body:has(#about-box:not(.hidden)) #touch-controls:not(.layout-active) {
   }
 }
 /* Direction controls on the left: everything mirrored */
-#touch-controls[data-direction-side='left'],
-#touch-controls[data-direction-side='left'] .touch-buttons {
+@media not all and (orientation: landscape) and (max-height: 500px) {
+  #touch-controls[data-direction-side='left'] .touch-buttons {
+    flex-direction: row-reverse;
+  }
+}
+#touch-controls[data-direction-side='left'] {
   flex-direction: row-reverse;
 }
 .touch-cluster {
@@ -734,7 +799,7 @@ body:has(#about-box:not(.hidden)) #touch-controls:not(.layout-active) {
   width: var(--hit-size);
   height: var(--hit-size);
   border-radius: 12px;
-  color: var(--color);
+  color: var(--glyph);
   font-size: 28px;
   font-weight: bold;
   touch-action: none;
@@ -811,7 +876,7 @@ body:has(#about-box:not(.hidden)) #touch-controls:not(.layout-active) {
   border-radius: 12px;
   border: 2px solid rgba(128, 128, 128, 0.6);
   background-color: rgba(128, 128, 128, 0.3);
-  color: var(--color);
+  color: var(--glyph);
   font-size: 26px;
 }
 .touch-dpad-cell {

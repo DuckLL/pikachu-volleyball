@@ -48,7 +48,7 @@
             </button>
             <div id="game-dropdown" class="dropdown">
               <button type="button" id="pause-btn" class="btn">
-                <span class="check">&check; </span>일시정지
+                <span class="check">&check; </span>일시정지 (P)
               </button>
               <button type="button" id="restart-btn" class="btn">
                 다시시작
@@ -250,7 +250,7 @@
               <select id="ai-version" title="AI 버전"></select>
             </div>
             <div>
-              <label for="ai-level">AI Level</label>
+              <label for="ai-level">AI 레벨</label>
               <select id="ai-level">
                 <option value="0">0 초보</option>
                 <option value="1">1 앞 내려찍기 연습</option>
@@ -711,6 +711,16 @@
             </div>
           </details>
         </div>
+        <div id="menu-hint" class="hidden">
+          <span class="for-keyboard"
+            >1인: <b>Z</b> 왼쪽, <b>Enter</b> 오른쪽으로 플레이</span
+          ><span class="for-touch"
+            >1인: 나 vs. AI (위치는 "터치 설정"에서 선택)</span
+          ><span>2인: AI vs. AI 관전</span>
+        </div>
+        <button type="button" id="paused-notice" class="hidden">
+          일시정지 (P 키를 누르거나 여기를 눌러 계속)
+        </button>
         <div class="fade-in-box notice hidden" id="notice-box-1">
           <p>
             승리점수를

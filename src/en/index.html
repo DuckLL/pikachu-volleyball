@@ -51,7 +51,7 @@
             </button>
             <div id="game-dropdown" class="dropdown">
               <button type="button" id="pause-btn" class="btn">
-                <span class="check">&check; </span>Pause
+                <span class="check">&check; </span>Pause (P)
               </button>
               <button type="button" id="restart-btn" class="btn">
                 Restart
@@ -741,6 +741,17 @@
             </div>
           </details>
         </div>
+        <div id="menu-hint" class="hidden">
+          <span class="for-keyboard"
+            >1 player: <b>Z</b> plays the left side, <b>Enter</b> the
+            right</span
+          ><span class="for-touch"
+            >1 player: you vs. AI (pick your side in "Touch controls")</span
+          ><span>2 players: watch AI vs. AI</span>
+        </div>
+        <button type="button" id="paused-notice" class="hidden">
+          Paused (press P or click here to resume)
+        </button>
         <div class="fade-in-box notice hidden" id="notice-box-1">
           <p>
             The winning score can not be set to the

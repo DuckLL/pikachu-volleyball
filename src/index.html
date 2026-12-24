@@ -1,8 +1,25 @@
 <!DOCTYPE html>
 <meta charset="utf-8" />
-<title>Redirecting to ./en/</title>
-<meta http-equiv="refresh" content="0; URL=./en/" />
-<link
-  rel="canonical"
-  href="https://gorisanson.github.io/pikachu-volleyball/en/"
-/>
+<title>Pikachu Volleyball</title>
+<script>
+  // The language picked before (utils/language_choice.js), else the first one
+  // of the browser's that the game has, else English.
+  var languages = ['en', 'ko', 'zh'];
+  var picked = null;
+  try {
+    picked = localStorage.getItem('pv-language');
+  } catch (err) {
+    // storage blocked: go by the browser's languages
+  }
+  var wanted = [picked].concat(navigator.languages || [navigator.language]);
+  var language = wanted
+    .map(function (tag) {
+      return String(tag).slice(0, 2).toLowerCase();
+    })
+    .find(function (code) {
+      return languages.indexOf(code) >= 0;
+    });
+  location.replace('./' + (language || 'en') + '/' + location.search);
+</script>
+<noscript><meta http-equiv="refresh" content="0; URL=./en/" /></noscript>
+<a href="./en/">English</a> <a href="./ko/">한국어</a> <a href="./zh/">中文</a>

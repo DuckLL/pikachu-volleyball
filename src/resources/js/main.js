@@ -44,6 +44,7 @@ import '@pixi/canvas-display';
 import { PikachuVolleyball } from './pikavolley.js';
 import { ASSETS_PATH } from './assets_path.js';
 import { setUpUI } from './ui.js';
+import { rememberLanguageChoice } from './utils/language_choice.js';
 import { setUpAIVersion, setUpAIVersionSelect } from './ai_version.js';
 import { setUpTouchControls } from './touch_controls.js';
 import { replaySaver } from './replay/replay_saver.js';
@@ -97,6 +98,7 @@ for (const prop in ASSETS_PATH.SOUNDS) {
   loader.add(ASSETS_PATH.SOUNDS[prop]);
 }
 
+rememberLanguageChoice();
 setUpInitialUI();
 setUpTouchControls();
 setUpAIVersionSelect();
@@ -168,9 +170,11 @@ function setup() {
  * @param {PikachuVolleyball} pikaVolley
  */
 function start(pikaVolley) {
+  const menuHint = document.getElementById('menu-hint');
   ticker.maxFPS = pikaVolley.normalFPS;
   ticker.add(() => {
     pikaVolley.gameLoop();
+    menuHint.classList.toggle('hidden', pikaVolley.state !== pikaVolley.menu);
     renderer.render(stage);
   });
   ticker.start();
