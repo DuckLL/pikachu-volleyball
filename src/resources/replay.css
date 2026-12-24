@@ -120,56 +120,6 @@ input[type='file'] {
   }
 }
 
-.nickname-input-container,
-#room-id-with-join-btn {
-  margin-top: calc(var(--btn-height) / 2);
-}
-
-#checkbox-container,
-#chat-open-btn,
-#chat-input,
-#chat-disabling-btn,
-#nickname-hide-btn,
-#send-btn {
-  width: 100%;
-  height: 100%;
-}
-
-#chat-disabling-btn,
-#nickname-hide-btn,
-#send-btn {
-  grid-column-start: 2;
-  border-radius: 0;
-  border-width: 1px;
-}
-
-#nickname-hide-btn {
-  grid-column-start: 3;
-}
-
-#network-test-btn,
-#create-btn,
-#exit-room-btn,
-#join-room-id-input,
-#nickname-input,
-#join-btn {
-  width: 100%;
-  height: var(--btn-height);
-}
-
-#chat-disabling-btn,
-#nickname-hide-btn {
-  font-size: calc(0.6 * var(--font-size));
-  word-break: keep-all;
-}
-
-#created-room-id-container,
-#join-room-id-input,
-#nickname-input,
-#chat-input {
-  font-size: var(--font-size);
-}
-
 span.margin-left-right {
   margin-left: 10px;
   margin-right: 10px;
@@ -214,9 +164,7 @@ div.nicknames-container {
 }
 
 .nickname,
-.partial-ip,
-.chat-disabled,
-.hiding-peer-nickname {
+.partial-ip {
   color: white;
 }
 
