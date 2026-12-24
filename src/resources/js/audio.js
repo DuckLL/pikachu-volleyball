@@ -20,7 +20,10 @@ export class PikaAudio {
   constructor(resources) {
     /** @type {Object.<string,PikaStereoSound>} sounds pack */
     this.sounds = {
-      bgm: new PikaStereoSound(resources[SOUNDS.BGM].sound),
+      // The replay viewer preloads it, to seek within it; the game does not.
+      bgm: resources[SOUNDS.BGM]
+        ? new PikaStereoSound(resources[SOUNDS.BGM].sound)
+        : new LazyBGM(SOUNDS.BGM),
       pipikachu: new PikaStereoSound(resources[SOUNDS.PIPIKACHU].sound),
       pika: new PikaStereoSound(resources[SOUNDS.PIKA].sound),
       chu: new PikaStereoSound(resources[SOUNDS.CHU].sound),
@@ -92,6 +95,58 @@ export class PikaAudio {
 
   unmuteAll() {
     sound.unmuteAll();
+  }
+}
+
+/**
+ * The background music, downloaded the first time it would be heard. Has the
+ * parts of PikaStereoSound the game uses.
+ */
+class LazyBGM {
+  /**
+   * @param {string} url
+   */
+  constructor(url) {
+    this.url = url;
+    /** @type {Sound|null} */
+    this.sound = null;
+    this.isWanted = false;
+    this._volume = 0;
+    this.loop = false;
+  }
+
+  /**
+   * @param {number} v volume: number in [0, 1]
+   */
+  set volume(v) {
+    this._volume = v;
+    if (this.sound) {
+      this.sound.volume = v;
+    } else if (this.isWanted) {
+      this.play();
+    }
+  }
+
+  play() {
+    this.isWanted = true;
+    if (!this.sound) {
+      if (this._volume === 0) {
+        return;
+      }
+      this.sound = Sound.from({
+        url: this.url,
+        loop: this.loop,
+        volume: this._volume,
+      });
+    }
+    this.sound.play(); // once downloaded, unless stopped before that
+  }
+
+  stop() {
+    this.isWanted = false;
+    if (this.sound) {
+      this.sound.stop();
+    }
   }
 }
 

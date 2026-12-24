@@ -91,6 +91,9 @@ renderer.render(stage); // To make the initial canvas painting stable in the Fir
 
 loader.add(ASSETS_PATH.SPRITE_SHEET);
 for (const prop in ASSETS_PATH.SOUNDS) {
+  if (prop === 'BGM') {
+    continue; // 2 MB and off by default: PikaAudio loads it when it is wanted
+  }
   loader.add(ASSETS_PATH.SOUNDS[prop]);
 }
 
