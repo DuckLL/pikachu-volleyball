@@ -1,16 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="<%= lang %>">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-
-    <title>Pikachu Volleyball P2P Online Replay Viewer</title>
-    <meta
-      name="description"
-      content="Pikachu Volleyball P2P Online Replay Viewer"
-    />
-    <meta name="author" content="Kyutae Lee" />
-
+    <title><%= t.title %></title>
+    <meta name="description" content="<%= t.description %>" />
+    <meta name="author" content="<%= t.author %>" />
     <link
       rel="icon"
       type="image/png"
@@ -32,17 +27,17 @@
         <div id="player2-chat-box" class="chat-box pre-wrap"></div>
         <div class="nicknames-container">
           <div class="nickname-and-partial-ip left">
-            <span id="player1-nickname" class="nickname"></span>
-            <span id="player1-partial-ip" class="partial-ip"></span>
+            <span id="player1-nickname" class="nickname"> </span>
+            <span id="player1-partial-ip" class="partial-ip"> </span>
           </div>
           <div class="nickname-and-partial-ip right">
-            <span id="player2-nickname" class="nickname"></span>
-            <span id="player2-partial-ip" class="partial-ip"></span>
+            <span id="player2-nickname" class="nickname"> </span>
+            <span id="player2-partial-ip" class="partial-ip"> </span>
           </div>
         </div>
         <div class="fade-in-box loading black hidden" id="loading-box">
           <div>
-            <p>Loading the game assets...</p>
+            <p><%= t.loading %></p>
             <div id="progress-bar-border">
               <div id="progress-bar" style="width: 0%"></div>
             </div>
@@ -50,31 +45,28 @@
         </div>
         <div id="dropbox" class="fade-in-box">
           <label class="custom-file-upload">
-            Open File
+            <%= t.openFile %>
             <input id="file-input" type="file" />
           </label>
-          <p>Use "Open File" button or drag a replay file here</p>
+          <p><%= t.dropHint %></p>
         </div>
         <div class="fade-in-box notice hidden" id="notice-end-of-replay">
-          <p>Replay is over</p>
+          <p><%= t.replayIsOver %></p>
           <button type="button" id="play-again-btn" class="btn-in-box">
-            Play again
+            <%= t.playAgain %>
           </button>
           <button type="button" id="open-another-btn" class="btn-in-box">
-            Open another file
+            <%= t.openAnotherFile %>
           </button>
         </div>
         <div class="fade-in-box notice hidden" id="notice-file-open-error">
-          <p>
-            The file can't be opened.<br />It is not a replay file, or it is
-            damaged.
-          </p>
+          <p><%= t.fileOpenError %></p>
           <button
             type="button"
             id="notice-file-open-error-ok-btn"
             class="btn-in-box"
           >
-            OK
+            <%= t.ok %>
           </button>
         </div>
       </div>
@@ -112,10 +104,11 @@
         >
           &#x25b6;&#xfe0e;
         </button>
-        <span class="margin-left-right"
-          ><span id="time-current">0:00</span> /
-          <span id="time-duration">0:00</span></span
-        >
+        <span class="margin-left-right">
+          <span id="time-current"> 0:00 </span>
+          /
+          <span id="time-duration"> 0:00 </span>
+        </span>
         <div class="inline">
           <button
             type="button"
@@ -175,7 +168,7 @@
           >
             &times;2
           </button>
-          <label for="fps-input">FPS:</label>
+          <label for="fps-input"> FPS: </label>
           <input
             id="fps-input"
             type="number"
@@ -187,51 +180,43 @@
         <div class="margin-top-little show-checkboxes-container">
           <label>
             <input id="show-keyboard-checkbox" type="checkbox" checked />
-            Keyboard
+            <%= t.keyboard %>
           </label>
           <label>
             <input id="show-chat-checkbox" type="checkbox" checked />
-            Chat
+            <%= t.chat %>
           </label>
           <label>
             <input id="show-nicknames-checkbox" type="checkbox" checked />
-            Nicknames
+            <%= t.nicknames %>
           </label>
           <label>
             <input id="show-ip-addresses-checkbox" type="checkbox" checked />
-            IPs
+            <%= t.ips %>
           </label>
           <label>
             <input id="turn-on-bgm-checkbox" type="checkbox" checked />
-            BGM
+            <%= t.bgm %>
           </label>
           <label>
             <input id="turn-on-sfx-checkbox" type="checkbox" checked />
-            SFX
+            <%= t.sfx %>
           </label>
           <label>
             <input id="graphic-sharp-checkbox" type="checkbox" checked />
-            Graphic - sharp
+            <%= t.graphicSharp %>
           </label>
-          <label
-            ><input
-              id="turn-on-path-checkbox"
-              type="checkbox"
-              checked="checked"
-            />
-            Path</label
-          >
-          <label
-            ><input
-              id="turn-on-predict-checkbox"
-              type="checkbox"
-              checked="checked"
-            />
-            Predict</label
-          >
+          <label>
+            <input id="turn-on-path-checkbox" type="checkbox" checked />
+            <%= t.path %>
+          </label>
+          <label>
+            <input id="turn-on-predict-checkbox" type="checkbox" checked />
+            <%= t.predict %>
+          </label>
           <label>
             <input id="turn-on-hitboxes-checkbox" type="checkbox" checked />
-            Hitboxes
+            <%= t.hitboxes %>
           </label>
         </div>
         <div class="margin-top-little">
@@ -241,7 +226,7 @@
               id="dark-color-scheme-checkbox-1"
               class="toggle-switch dark-color-scheme-checkbox"
             />
-            <label for="dark-color-scheme-checkbox-1"></label>
+            <label for="dark-color-scheme-checkbox-1"> </label>
           </div>
         </div>
       </div>

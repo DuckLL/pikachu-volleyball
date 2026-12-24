@@ -617,7 +617,7 @@ input.toggle-switch:checked + label::before {
 }
 #reset-ai-settings-btn {
   width: auto;
-  margin-top: 8px;
+  margin: 8px auto;
   padding: 0 1em;
 }
 #quick-settings {

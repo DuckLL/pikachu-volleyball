@@ -38,6 +38,10 @@ Pause on a hit to see the incoming trajectory and the six possible shots. The ov
 
 A replay is the recorded inputs fed through `physics.js` with the game's RNG seed, nobody computer controlled. The ball and the players move the same in every version and in the P2P game, so one engine plays every file. For that to hold, the AI must never draw from the seeded RNG (it uses `true_rand()`): 1.0–3.0 did, so the extract script rewrites their AI's `rand()` calls (`scripts/engine_transform.mjs`), and a test records a game with every engine and checks the replay frame by frame.
 
+### Pages and translations
+
+The game and the replay viewer are one page each, `src/templates/game.html` and `src/templates/replay.html`, for all three languages. Their texts are in `src/i18n/<lang>.json`, and the long about text in `src/i18n/about.<lang>.html`. `npm test` fails if a language lacks a text. `npm run lint` checks the code style.
+
 ### Console logging
 
 Older engines log the ball position every frame. `console.log` is off by default; open the game with `?log=1` to turn it on, `?log=0` to turn it off again. The choice is remembered. The default is in `src/resources/js/utils/console_log_switch.js`.

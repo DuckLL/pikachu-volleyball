@@ -1,0 +1,104 @@
+<div id="about-box-head">
+  <p class="seungsu-ai">
+    你也可以遊玩由
+    <a href="https://seungsu.com/" target="_blank" rel="noopener">Sungsu Kim</a>
+    開發的<a href="https://seungsu.com/pikachu" target="_blank" rel="noopener"
+      >Pikachu Volleyball AI</a
+    >。
+  </p>
+  <p class="original-by">
+    原始版的的皮卡丘打排球 (対戦ぴかちゅ～　ﾋﾞｰﾁﾊﾞﾚｰ編) 是由
+    <br />
+    1997 (C)
+    <span class="no-wrap">SACHI SOFT / SAWAYAKAN Programmers</span><br />
+    1997 (C) <span class="no-wrap">Satoshi Takenouchi</span>
+    <br />
+    所開發的
+  </p>
+  <hr style="width: 100%" />
+  <p class="reverse-engineered-by">
+    以<a href="https://gorisanson.github.io/" target="_blank">Kyutae Lee</a
+    >開發的<a
+      href="https://gorisanson.github.io/pikachu-volleyball/zh/"
+      target="_blank"
+      >網頁版本</a
+    >作為基礎
+  </p>
+  <hr style="width: 100%" />
+  <p class="reverse-engineered-by">
+    <a href="https://blog.duckll.tw/" target="_blank">DuckLL</a
+    >進行改造開發<br />
+    強化 AI，可調整選項練習訓練<br />
+    紀錄存檔，可用<a
+      href="https://gorisanson.github.io/pikachu-volleyball-p2p-online/en/replay/"
+      target="_blank"
+      >原版重播器</a
+    >或<a href="/zh/replay/" target="_blank">特製重播器</a
+    >（可顯示球的路徑與預測）進行重播<br />
+    1P 全按鍵可用 (同線上對戰版本)<br />
+    2P 改成電腦互打，可以欣賞神仙打架<br />
+    歡迎加入
+    <a href="https://www.facebook.com/groups/246402780231618" target="_self"
+      >台灣玩家交流社團</a
+    >
+    一起交流
+  </p>
+  <p class="source-code-on">
+    <a
+      href="https://github.com/duckll/pikachu-volleyball"
+      target="_blank"
+      rel="noopener"
+      >GitHub</a
+    >
+    <br />
+    <a href="./update-history/" target="_self">更新紀錄</a>
+  </p>
+  <hr style="width: 100%" />
+  <h2>設計理念</h2>
+  <p>
+    我不會說我的 AI 是最強的 AI，我會說他是觀賞性最驚艷的
+    AI！超快的判斷能力、激進的進攻模式、多變的隨機性，讓比賽更加精彩。雖然他是
+    AI 但卻沒有使用機器學習，全部的策略都是基於我對於遊戲的理解來制訂的，這個 AI
+    還有進步的空間，因此我會持續開發。如果有任何建議，歡迎在 Github 提出！
+  </p>
+  <h2>能力介紹</h2>
+  <div style="text-align: left">
+    <p>
+      <b>發球: </b>對人類玩家很有用，但對 AI 效果不大。為避免被 AI
+      對手直接得分，預設關閉此選項。兩側的發球略有不同，可在進階設定中調整。
+    </p>
+    <p>
+      <b>花式: </b
+      >指連續擊球的技巧，如閃電殺球，其實是透過網子反彈後再進行擊球產生的。此外，上殺下殺、小球連擊、二跳連擊等都屬於花式擊球。
+    </p>
+    <p><b>攔網: </b>一個練習用選項，指是否在網前區域主動攔截對手的攻擊球。</p>
+    <p><b>飛撲: </b>開啟後可增加防守範圍。</p>
+    <p><b>抗攔網: </b>開啟時，AI 的攻擊球路將避免對手在網前直接攔網。</p>
+    <p>
+      <b>提早球: </b
+      >指在起跳上升階段進行攻擊。建議同時關閉抗攔網選項，用於訓練突襲反應力。但在
+      AI 對決中，提早球可能因空中防守能力降低而導致失分。
+    </p>
+    <p><b>同步跳: </b>一個練習用選項，用於訓練對手提前攔網時需要變化球路。</p>
+    <p>
+      <b>延遲: </b>模擬人類判斷的延遲，影響防守移動及組織攻擊的速度。個人認為 4
+      最接近高手的延遲，但人類的延遲通常不會是「發呆」。如果防守模式為預測，可將延遲設為
+      7，體驗預測防守的奧妙。
+    </p>
+  </div>
+  <h3>防禦模式</h3>
+  <p>
+    防守模式是指 AI 在對手攻擊前的預判站位。當對手攻擊時，AI
+    將根據球的落點進行移動。難度參考是基於花式選項開啟的情況，若未啟用花式選項，預測模式的強度將高於鏡像模式。
+  </p>
+  <div style="text-align: left">
+    <p><b>置中: </b>難度 1，站於防守範圍的中央。</p>
+    <p><b>置中鏡像: </b>難度 2，與對手同進退，但不會離開中間區域。</p>
+    <p><b>鏡像: </b>難度 4，完全與對手同進退。</p>
+    <p><b>預測: </b>難度 3，預測對手攻擊的最短路徑落點。</p>
+    <p>
+      <b>趨前: </b>難度
+      5，在確保能攔截球的情況下，盡可能靠近網前進行防守，以便攔網。
+    </p>
+  </div>
+</div>
