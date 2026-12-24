@@ -975,6 +975,41 @@ test('anti-block avoids switching a rising smash to a flat that comes back under
   }
 });
 
+test('re-aim a down smash only when the standing flat survives a moving counter', (t) => {
+  t.mock.method(Math, 'random', () => 0);
+  t.after(() => configure(DEFAULT_CAPS, 0, 4));
+  const standingFlat = (x, y, vy, opponentY, opponentV, anti_block = true) => {
+    configure({ ...DEFAULT_CAPS, anti_block }, 0, 4);
+    const game = new LatestPhysics(true, true);
+    const { player1, player2, ball } = game;
+    Object.assign(player1, {
+      x: 172,
+      y: opponentY,
+      yVelocity: opponentV,
+      state: 1,
+    });
+    Object.assign(player2, { x: 248, y: 153, yVelocity: -9, state: 1 });
+    Object.assign(player2.attack, { framesUntilHit: 0, direction: 5 });
+    Object.assign(ball, {
+      x,
+      y,
+      xVelocity: 10,
+      yVelocity: vy,
+      isPowerHit: true,
+      frame: 100,
+    });
+
+    const [, input] = advanceAI(game);
+    assert.ok(input.powerHit && player2.isCollisionWithBallHappened);
+    return input.xDirection === 0 && ball.yVelocity === 0;
+  };
+
+  assert.equal(standingFlat(207, 110, 8, 174, 12), true); // The return is within reach by exactly 32px.
+  assert.equal(standingFlat(215, 114, 9, 163, 11), true); // The opponent lands one step too late.
+  assert.equal(standingFlat(212, 115, 9, 174, 12, false), true);
+  assert.equal(standingFlat(212, 115, 9, 174, 12), false); // The return clears the hitter by 38px.
+});
+
 test('keep a rising flat when the counter can be hit back', (t) => {
   t.mock.method(Math, 'random', () => 0.25);
   const game = new LatestPhysics(true, true);
