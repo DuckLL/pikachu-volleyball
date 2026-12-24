@@ -1,12 +1,13 @@
 import { planTouch } from './setup.js';
 import { GROUND_HALF_WIDTH, PLAYER_HALF_LENGTH } from './constants.js';
-import { canReachX, playerYpredictNow } from './prediction.js';
+import { canReachX, isJumpLanding, playerYpredictNow } from './prediction.js';
 import { planAttack, executeAttack, finishRoute } from './attack.js';
 import {
   opponentCanChangePath,
   defendAgainstHit,
   trackBall,
   releaseDirection,
+  receiverAtLanding,
   shouldDive,
 } from './defense.js';
 
@@ -88,7 +89,7 @@ export function letAIDecideUserInput(player, ball, theOtherPlayer, userInput) {
     cancelAttack(attack);
   }
   const mayChange = opponentCanChangePath(player, ball, theOtherPlayer);
-  if (player.yVelocity === 16 && player.y === 244 && attack.secondJump) {
+  if (isJumpLanding(player) && attack.secondJump) {
     userInput.yDirection = -1;
     attack.secondJump = false;
   }
@@ -102,8 +103,9 @@ export function letAIDecideUserInput(player, ball, theOtherPlayer, userInput) {
     movementX = defendAgainstHit(player, ball, theOtherPlayer, userInput);
   } else {
     movementX = trackBall(player, ball, userInput);
-    planAttack(player, ball, theOtherPlayer, userInput);
-    if (shouldDive(player, ball)) userInput.powerHit = 1;
+    const receiver = receiverAtLanding(player, ball, userInput);
+    planAttack(receiver, ball, theOtherPlayer, userInput);
+    if (shouldDive(player, ball, movementX)) userInput.powerHit = 1;
   }
   const movingForward = attack.frontFrames > 0;
   applyMovement(player, ball, userInput, movementX);

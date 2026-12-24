@@ -8,6 +8,7 @@ import {
 } from './constants.js';
 import {
   clampPlayerX,
+  canCoverNet,
   BLOCK_RANGE,
   cancatch,
   canReturnSmash,
@@ -80,9 +81,10 @@ const finishes = [
   { flat: false, directions: [5, 4] },
   { flat: true, directions: [3, 2] },
 ];
-export function viableSetFinish(player, opponent, shot, contactFrame) {
+export function viableSetFinish(player, opponent, shot, contactFrame, coverX) {
   if (samesideloss(player, shot[shot.length - 1].x)) return false;
   if (shot.some((point) => point.yVelocity < 0)) return false;
+  if (coverX !== undefined) return canCoverNet(player, coverX);
   if (!capability.anti_block || !inAntiBlockZone(opponent)) return true;
   // Even a low crossing can be countered before landing (e.g. y=198).
   for (let i = 0; i < shot.length - 1; i++) {

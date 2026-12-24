@@ -7,6 +7,9 @@ import {
 } from './constants.js';
 import {
   BLOCK_RANGE,
+  DIVE_STRIDES,
+  NET_GUARD_DISTANCE,
+  isJumpLanding,
   heightFromGround,
   isBallComingFromFrontForPlayer,
   isTargetInFrontOfOriginForPlayer,
@@ -15,6 +18,9 @@ import {
   isBallComingFromBackForPlayer,
   clampPlayerX,
   canReachX,
+  canReturnSmash,
+  canReachWithImmediateDive,
+  canReachWithRunningDive,
   cantouchSelf,
   cantouchOtherPlayer,
   playerYpredictNow,
@@ -151,6 +157,7 @@ export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
   let shortestLength = 1000;
   let targetX = ball.expectedLandingPointX;
   let shortestDirection = 4;
+  let strikeFrame = -1;
 
   let continuousTouch = true;
   for (let frame = 0; frame < ball.path.length && frame < 32; frame++) {
@@ -201,6 +208,15 @@ export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
           userInput.yDirection = -1;
           return blockX;
         }
+        if (
+          player.isPlayer2 &&
+          theOtherPlayer.state <= 2 &&
+          (frame > 0 || theOtherPlayer.state === 2) &&
+          copyball.x < GROUND_HALF_WIDTH &&
+          playerYpredictNow(theOtherPlayer, frame - 1) <
+            PLAYER_TOUCHING_GROUND_Y_COORD
+        )
+          strikeFrame = frame;
         break;
       }
     } else {
@@ -210,7 +226,7 @@ export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
 
   if (
     defense === 4 &&
-    Math.abs(targetX - GROUND_HALF_WIDTH) > 44 &&
+    Math.abs(targetX - GROUND_HALF_WIDTH) > NET_GUARD_DISTANCE &&
     (player.state === 0 ||
       !(
         (shortestDirection === 0 || shortestDirection === 3) &&
@@ -219,9 +235,56 @@ export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
           GROUND_HALF_WIDTH - PLAYER_HALF_LENGTH
       ))
   ) {
-    targetX = GROUND_HALF_WIDTH + (player.isPlayer2 ? 44 : -44);
+    targetX = GROUND_HALF_WIDTH + side * NET_GUARD_DISTANCE;
   }
 
+  if (
+    strikeFrame < 0 ||
+    defense !== 4 ||
+    !capability.diving ||
+    Number(delay) !== 0 ||
+    player.state < 1 ||
+    player.state > 2 ||
+    player.isCollisionWithBallHappened ||
+    ball.x >= GROUND_HALF_WIDTH ||
+    player.y + player.yVelocity >= PLAYER_TOUCHING_GROUND_Y_COORD ||
+    targetX > player.x + 3
+  )
+    return targetX;
+
+  return coverDeepFlat(
+    player,
+    ball.path[strikeFrame].predict,
+    strikeFrame,
+    targetX
+  );
+}
+
+function coverDeepFlat(player, shots, frame, targetX) {
+  const flat = shots[3];
+  if (flat[flat.length - 1].x < GROUND_HALF_WIDTH * 1.5) return targetX;
+
+  const step = targetX < player.x - 3 ? -1 : 0;
+  const afterStep = (dx) => ({
+    ...player,
+    x: clampPlayerX(player, player.x + 6 * dx),
+    y: player.y + player.yVelocity,
+    yVelocity: player.yVelocity + 1,
+  });
+  const contactFrameAfterStep = frame - 1;
+  const reaches = (position, shot) =>
+    canReturnSmash(position, shot, contactFrameAfterStep);
+  const usual = afterStep(step);
+  if (reaches(usual, flat)) return targetX;
+  const spikes = [shots[4], shots[5]].filter(
+    (shot) =>
+      samesideloss(player, shot[shot.length - 1].x) && reaches(usual, shot)
+  );
+  for (let dx = step + 1; dx <= 1; dx++) {
+    const cover = afterStep(dx);
+    if (reaches(cover, flat) && spikes.every((shot) => reaches(cover, shot)))
+      return cover.x;
+  }
   return targetX;
 }
 
@@ -240,7 +303,7 @@ export function trackBall(player, ball, userInput) {
   if (
     player.state > 0 &&
     player.yVelocity < 17 &&
-    !(player.yVelocity === 16 && player.y === 244) &&
+    !isJumpLanding(player) &&
     !player.isCollisionWithBallHappened
   ) {
     for (let frame = 0; frame < ball.path.length; frame++) {
@@ -363,21 +426,71 @@ function findRelease(player, path, startX, startFrame) {
   return move;
 }
 
-export function shouldDive(player, ball) {
+function canReceiveOnFoot(player, ball) {
+  return (
+    canReachX(player, ball.expectedLandingPointX, ball.path.length) ||
+    cancatch(player, ball)
+  );
+}
+
+export function receiverAtLanding(player, ball, input) {
+  const { attack } = player;
+  if (
+    !isJumpLanding(player) ||
+    (player.state !== 1 && player.state !== 2) ||
+    player.isCollisionWithBallHappened ||
+    attack.approach ||
+    attack.framesUntilHit >= 0 ||
+    attack.framesUntilSecondHit >= 0 ||
+    attack.frontFrames > 0 ||
+    input.yDirection ||
+    input.powerHit ||
+    !ball.isPowerHit ||
+    !isBallComingFromFrontForPlayer(player, ball.xVelocity) ||
+    !samesideloss(player, ball.expectedLandingPointX) ||
+    canReceiveOnFoot(player, ball)
+  )
+    return player;
+  const jumper = { ...player, state: 0, yVelocity: 0 };
+  if (
+    !ball.path.some(
+      (p, t) =>
+        canReachX(player, p.x, t + 1) &&
+        Math.abs(playerYpredictNow(jumper, t) - p.y) <= PLAYER_HALF_LENGTH
+    )
+  )
+    return player;
+  if (ball.path.some((p, t) => canReachWithRunningDive(player, p, t)))
+    return player;
+  return jumper;
+}
+
+function canSaveByDivingNow(player, ball, targetX) {
+  return (
+    player.state === 0 &&
+    !player.isCollisionWithBallHappened &&
+    player.attack.frontFrames <= 0 &&
+    Math.abs(targetX - player.x) > 3 &&
+    !ball.path.some((p, t) => cantouchSelf(player, p, t)) &&
+    canReachWithImmediateDive(player, ball.path, Math.sign(targetX - player.x))
+  );
+}
+
+export function shouldDive(player, ball, targetX) {
   const { attack } = player;
   return (
     capability.diving &&
     player.state < 3 &&
     attack.framesUntilHit < 0 &&
     attack.framesUntilSecondHit < 0 &&
-    ball.path.length < 12 &&
     areBallAndExpectedLandingOnSameSideOfPlayer(
       player,
       ball.x,
       ball.expectedLandingPointX
     ) &&
     sameside(player, ball.expectedLandingPointX) &&
-    !canReachX(player, ball.expectedLandingPointX, ball.path.length) &&
-    !cancatch(player, ball)
+    !canReceiveOnFoot(player, ball) &&
+    (ball.path.length < DIVE_STRIDES ||
+      canSaveByDivingNow(player, ball, targetX))
   );
 }

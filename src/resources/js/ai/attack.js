@@ -17,6 +17,8 @@ import {
   inAntiBlockZone,
   canblockOtherPlayer,
   canHitX,
+  canCoverNet,
+  isJumpLanding,
   clampPlayerX,
   canReachX,
   canReturnSmash,
@@ -31,6 +33,10 @@ import {
   samesideloss,
 } from './prediction.js';
 
+const FRONT_COURT_LIMIT = 50;
+const MID_COURT_LIMIT = 144;
+const NET_BLOCK_RISK = 2;
+
 function smashContactRisk(opponent, trajectory, contactFrame) {
   let reachable = false;
   // The forecast begins one ball movement after contact and ends at landing.
@@ -44,7 +50,7 @@ function smashContactRisk(opponent, trajectory, contactFrame) {
       Math.abs(point.x - GROUND_HALF_WIDTH) <= BLOCK_RANGE &&
       point.y <= NET_PILLAR_TOP_BOTTOM_Y_COORD
     ) {
-      return 2;
+      return NET_BLOCK_RISK;
     }
   }
   return reachable ? 1 : 0;
@@ -106,7 +112,7 @@ export function planAttack(player, ball, theOtherPlayer, userInput) {
     inReach &&
     player.state > 0 &&
     player.yVelocity < 17 &&
-    !(player.yVelocity === 16 && player.y === 244)
+    !isJumpLanding(player)
   ) {
     const contact = ball.path[0];
     const score = scoreAirCombo(player, contact, theOtherPlayer, 0, 100, 0);
@@ -539,8 +545,8 @@ function planUpcomingSingleHit(
         continue;
       if (direction === 0) {
         if (
-          Math.abs(contact.x - GROUND_HALF_WIDTH) > 50 &&
-          Math.abs(contact.x - GROUND_HALF_WIDTH) <= 144
+          Math.abs(contact.x - GROUND_HALF_WIDTH) > FRONT_COURT_LIMIT &&
+          Math.abs(contact.x - GROUND_HALF_WIDTH) <= MID_COURT_LIMIT
         ) {
           continue;
         }
@@ -590,7 +596,8 @@ export function finishRoute(player, ball, opponent, userInput, takeOff) {
   }
   const contact = ball.path[0];
   if (groundSetup) {
-    attack.direction = chooseSetFinish(player, opponent, contact);
+    attack.direction =
+      chooseSetFinish(player, opponent, contact)?.direction ?? null;
     if (attack.direction === null) {
       userInput.xDirection = requiredHitStep(player, ball.x);
       return;
@@ -606,6 +613,14 @@ export function finishRoute(player, ball, opponent, userInput, takeOff) {
 
 export function executeAttack(player, ball, theOtherPlayer, userInput) {
   const { attack } = player;
+  if (
+    attack.approach &&
+    attack.framesUntilHit > 0 &&
+    attack.framesUntilSecondHit < 0
+  ) {
+    tryEarlyNetFinish(player, ball, theOtherPlayer, userInput);
+    return;
+  }
   const plannedHit = attack.approach && attack.framesUntilHit === 0;
   let earlyCounter = null;
   if (plannedHit) {
@@ -656,9 +671,15 @@ export function executeAttack(player, ball, theOtherPlayer, userInput) {
     player.attack.framesUntilHit === 0 ||
     (player.state > 0 &&
       player.yVelocity < 17 &&
-      !(player.yVelocity === 16 && player.y === 244) &&
+      !isJumpLanding(player) &&
       player.attack.framesUntilSecondHit === 0)
   ) {
+    const backcourtUp =
+      attack.framesUntilSecondHit === 0 &&
+      attack.direction !== null &&
+      Math.abs(attack.direction) <= 1 &&
+      ball.isPowerHit &&
+      ball.punchEffectX - GROUND_HALF_WIDTH > MID_COURT_LIMIT;
     userInput.powerHit = 1;
     if (!player.attack.fancy) {
       const contact = ball.path[0];
@@ -681,7 +702,34 @@ export function executeAttack(player, ball, theOtherPlayer, userInput) {
       player.attack.fancy = false;
     }
     applyAttackDirection(player, ball, theOtherPlayer, userInput, plannedHit);
+    if (
+      player.isPlayer2 &&
+      capability.anti_block &&
+      userInput.powerHit &&
+      userInput.xDirection === -1 &&
+      userInput.yDirection === 1 &&
+      attack.framesUntilSecondHit <= 0 &&
+      !attack.route &&
+      !attack.juke &&
+      (ball.x - GROUND_HALF_WIDTH > FRONT_COURT_LIMIT || backcourtUp) &&
+      preferMovingFlat(player, ball, theOtherPlayer)
+    ) {
+      attack.direction = 3;
+      userInput.yDirection = 0;
+    }
   }
+}
+
+function preferMovingFlat(player, ball, opponent) {
+  if (canCoverNet(player, clampPlayerX(player, player.x - 6))) return false;
+  const shots = ball.path[0].predict;
+  const flat = shots[3];
+  return (
+    samesideloss(opponent, flat[flat.length - 1].x) &&
+    !avoidFlatShot(player, opponent, flat, 0) &&
+    !canblockOtherPlayer(opponent, flat) &&
+    smashContactRisk(opponent, shots[5], 0) === NET_BLOCK_RISK
+  );
 }
 
 function executeFollowUp(player, ball, contact, theOtherPlayer) {
@@ -714,14 +762,64 @@ function executeFollowUp(player, ball, contact, theOtherPlayer) {
   }
 }
 
+function tryEarlyNetFinish(player, ball, opponent, input) {
+  const { attack } = player;
+  if (
+    !capability.fancy ||
+    !capability.block ||
+    player.cooldown <= delay ||
+    player.state !== 1 ||
+    player.isCollisionWithBallHappened ||
+    input.powerHit ||
+    input.yDirection ||
+    ball.yVelocity <= 0 ||
+    ball.x === GROUND_HALF_WIDTH
+  )
+    return;
+  const x = clampPlayerX(player, player.x + 6 * input.xDirection);
+  if (
+    !canCoverNet(player, x) ||
+    Math.abs(x - ball.x) > PLAYER_HALF_LENGTH ||
+    Math.abs(playerYpredictNow(player, 0) - ball.y) > PLAYER_HALF_LENGTH
+  )
+    return;
+
+  const step =
+    requiredHitStep(player, ball.x) ||
+    input.xDirection ||
+    (player.isPlayer2 ? -1 : 1);
+  const coverPositions = [player.x, clampPlayerX(player, player.x + 6 * step)];
+  const finish = chooseSetFinish(
+    player,
+    opponent,
+    ball.path[0],
+    coverPositions
+  );
+  if (!finish || (!finish.winner && !acceptOptionalAttack(player, ball)))
+    return;
+  attack.approach = null;
+  attack.framesUntilHit = -1;
+  attack.frontFrames = -1;
+  attack.direction = finish.direction;
+  input.powerHit = 1;
+  applyAttackDirection(player, ball, opponent, input, true);
+}
+
 // Compare standing and moving shots within each family. A second legal
 // direction must not give one family twice the chance of being selected.
-function bestSetShot(player, opponent, contact, firstDirection) {
+function bestSetShot(
+  player,
+  opponent,
+  contact,
+  firstDirection,
+  coverPositions
+) {
   let best = null;
   for (const direction of [firstDirection, firstDirection + 1]) {
     if (!canHitX(player, contact.x, 0, direction)) continue;
     const trajectory = contact.predict[direction];
-    if (!viableSetFinish(player, opponent, trajectory, 0)) continue;
+    const coverX = coverPositions?.[direction % 2];
+    if (!viableSetFinish(player, opponent, trajectory, 0, coverX)) continue;
     const winner = !canReturnSmash(opponent, trajectory);
     if (best?.winner && !winner) continue;
     if (best?.winner === winner) {
@@ -742,17 +840,16 @@ function bestSetShot(player, opponent, contact, firstDirection) {
   return best;
 }
 
-function chooseSetFinish(player, opponent, contact) {
-  const down = bestSetShot(player, opponent, contact, 4);
+function chooseSetFinish(player, opponent, contact, coverPositions) {
+  const down = bestSetShot(player, opponent, contact, 4, coverPositions);
   const flat =
     Math.abs(contact.x - GROUND_HALF_WIDTH) <= 120
-      ? bestSetShot(player, opponent, contact, 2)
+      ? bestSetShot(player, opponent, contact, 2, coverPositions)
       : null;
-  if (!flat) return down?.direction ?? null;
-  if (!down) return flat.direction;
-  if (flat.winner !== down.winner)
-    return flat.winner ? flat.direction : down.direction;
-  return true_rand() < 32768 / 2 ? flat.direction : down.direction;
+  if (!flat) return down;
+  if (!down) return flat;
+  if (flat.winner !== down.winner) return flat.winner ? flat : down;
+  return true_rand() < 32768 / 2 ? flat : down;
 }
 
 function chooseFollowUpSmash(
@@ -887,7 +984,8 @@ function bypassBlock(player, ball, contact, theOtherPlayer, userInput) {
   if (
     capability.anti_block &&
     inAntiBlockZone(theOtherPlayer) &&
-    (player.yVelocity < 0 || Math.abs(ball.x - GROUND_HALF_WIDTH) > 144)
+    (player.yVelocity < 0 ||
+      Math.abs(ball.x - GROUND_HALF_WIDTH) > MID_COURT_LIMIT)
   ) {
     let canBypass = false;
     let shortestPath = 1000;

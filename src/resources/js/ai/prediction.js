@@ -7,10 +7,14 @@ import {
   NET_PILLAR_TOP_TOP_Y_COORD,
 } from './constants.js';
 export const BLOCK_RANGE = 80;
+export const NET_GUARD_DISTANCE = 44;
 export const JUMP_SPEED = -16;
 export const EARLY_SMASH_VELOCITY = -10;
 export const JUMP_STEPS = 1 - 2 * JUMP_SPEED;
 const DIVE_RECOVERY_STEPS = 5;
+const DIVE_SPEED = -5;
+const DIVE_STRIDE_GAIN = 2;
+export const DIVE_STRIDES = 2 - 2 * DIVE_SPEED;
 
 // The opponent's guard zone differs from the 80px reach of a block.
 export function inAntiBlockZone(opponent) {
@@ -70,6 +74,22 @@ export function playerYpredictNow(player, frame) {
     return heightFromGround(Math.min(frame + 1, JUMP_STEPS));
   }
   return committedHeight(player, frame + 1);
+}
+
+export function isJumpLanding(player) {
+  return (
+    player.y === PLAYER_TOUCHING_GROUND_Y_COORD &&
+    player.yVelocity === -JUMP_SPEED
+  );
+}
+
+export function canCoverNet(player, x) {
+  return (
+    (player.state === 1 || player.state === 2) &&
+    player.yVelocity > 0 &&
+    player.y + player.yVelocity < PLAYER_TOUCHING_GROUND_Y_COORD &&
+    Math.abs(x - GROUND_HALF_WIDTH) <= NET_GUARD_DISTANCE
+  );
 }
 
 export function playerYpredictLoopJump(player, frame) {
@@ -182,6 +202,37 @@ export function canblockOtherPlayer(otherPlayer, predict, contactFrame = 0) {
   return false;
 }
 
+function canCoverDiveGap(point, gap, strides) {
+  const first = Math.max(1, Math.ceil(gap / DIVE_STRIDE_GAIN));
+  for (let age = first; age <= Math.min(DIVE_STRIDES, strides); age++) {
+    const y =
+      PLAYER_TOUCHING_GROUND_Y_COORD +
+      Math.min(0, displacement(DIVE_SPEED, age));
+    if (point.y >= y - PLAYER_HALF_LENGTH) return true;
+  }
+  return false;
+}
+
+export function canReachWithRunningDive(player, point, frame) {
+  const gap =
+    Math.abs(point.x - player.x) - PLAYER_HALF_LENGTH - 6 * (frame + 1);
+  return sameside(player, point.x) && canCoverDiveGap(point, gap, frame);
+}
+
+export function canReachWithImmediateDive(player, path, direction) {
+  const dive = {
+    ...player,
+    x: clampPlayerX(player, player.x + 6 * direction),
+    state: 3,
+    divingDirection: direction,
+    yVelocity: DIVE_SPEED,
+  };
+  for (let age = 0; age <= DIVE_STRIDES && age < path.length; age++) {
+    if (canTouch(dive, path[age], age)) return true;
+  }
+  return false;
+}
+
 export function canReturnSmash(opponent, trajectory, contactFrame = 0) {
   const recovering = opponent.state >= 3;
   const locked = recovering ? stepsUntilJump(opponent) : 0;
@@ -197,16 +248,10 @@ export function canReturnSmash(opponent, trajectory, contactFrame = 0) {
     if (cantouchOtherPlayer(opponent, point, frame)) return true;
     if (!sameside(opponent, point.x)) continue;
 
-    // Launch moves 6px. Each of the next 12 steps gains 2px over running.
     const steps = frame + (opponent.isPlayer2 ? 1 : 0);
     const gap =
       Math.abs(point.x - x) - PLAYER_HALF_LENGTH - 6 * (steps - locked);
-    const first = Math.max(1, Math.ceil(gap / 2));
-    for (let dive = first; dive <= Math.min(12, steps - launch); dive++) {
-      const y =
-        PLAYER_TOUCHING_GROUND_Y_COORD + Math.min(0, displacement(-5, dive));
-      if (point.y >= y - PLAYER_HALF_LENGTH) return true;
-    }
+    if (canCoverDiveGap(point, gap, steps - launch)) return true;
   }
   return false;
 }
@@ -228,8 +273,11 @@ export function pressuresDive(opponent, trajectory, contactFrame) {
     const chase = i + 1 + pending;
     const beyondRun =
       back * (point.x - opponent.x) - PLAYER_HALF_LENGTH - 6 * chase;
-    const diveSteps = Math.min(12, contactFrame + chase - landing - 1);
-    const extraDiveReach = 2 * diveSteps;
+    const diveSteps = Math.min(
+      DIVE_STRIDES,
+      contactFrame + chase - landing - 1
+    );
+    const extraDiveReach = DIVE_STRIDE_GAIN * diveSteps;
     const oneDiveStep = 8;
     return (
       diveSteps > 0 &&
