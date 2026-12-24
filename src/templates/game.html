@@ -224,6 +224,23 @@
             />
             <label for="dark-color-scheme-checkbox-1"> </label>
           </div>
+          <div class="relative-container ai-level">
+            <label for="ai-level"> <%= t.aiLevel %> </label>
+            <select id="ai-level">
+              <option value="0"><%= t.level0 %></option>
+              <option value="1"><%= t.level1 %></option>
+              <option value="2"><%= t.level2 %></option>
+              <option value="3"><%= t.level3 %></option>
+              <option value="4"><%= t.level4 %></option>
+              <option value="5"><%= t.level5 %></option>
+              <option value="6"><%= t.level6 %></option>
+              <option value="7"><%= t.level7 %></option>
+              <option value="8"><%= t.level8 %></option>
+              <option value="9"><%= t.level9 %></option>
+              <option value="10" selected><%= t.level10 %></option>
+              <option value="custom" hidden disabled><%= t.custom %></option>
+            </select>
+          </div>
         </div>
         <div class="btn-container right">
           <button type="button" id="about-btn" class="btn glow">
@@ -258,23 +275,6 @@
             <div>
               <label for="ai-version"> <%= t.aiVersion %> </label>
               <select id="ai-version" title="<%= t.aiVersion %>"></select>
-            </div>
-            <div>
-              <label for="ai-level"> <%= t.aiLevel %> </label>
-              <select id="ai-level">
-                <option value="0"><%= t.level0 %></option>
-                <option value="1"><%= t.level1 %></option>
-                <option value="2"><%= t.level2 %></option>
-                <option value="3"><%= t.level3 %></option>
-                <option value="4"><%= t.level4 %></option>
-                <option value="5"><%= t.level5 %></option>
-                <option value="6"><%= t.level6 %></option>
-                <option value="7"><%= t.level7 %></option>
-                <option value="8"><%= t.level8 %></option>
-                <option value="9"><%= t.level9 %></option>
-                <option value="10" selected><%= t.level10 %></option>
-                <option value="custom" hidden disabled><%= t.custom %></option>
-              </select>
             </div>
           </div>
           <button type="button" id="close-about-btn" class="btn-in-box glow">

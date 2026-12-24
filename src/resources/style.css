@@ -77,7 +77,8 @@
     --font-size: 22px;
     --btn-width: min(
       calc(6 * var(--font-size)),
-      calc((var(--canvas-width) - 30px) / 4)
+      /* 390px: the gaps, the color scheme switch and the AI level */
+        calc((var(--canvas-width) - 390px) / 4)
     );
   }
 }
@@ -630,6 +631,18 @@ input.toggle-switch:checked + label::before {
 #quick-settings select {
   min-height: 44px;
   margin-left: 6px;
+  font-size: calc(0.8 * var(--font-size));
+}
+/* In the menu bar, to change it while playing */
+.ai-level {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.ai-level select {
+  height: 44px;
+  max-width: 9em;
   font-size: calc(0.8 * var(--font-size));
 }
 #close-about-btn {

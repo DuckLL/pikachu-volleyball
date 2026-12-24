@@ -1,6 +1,6 @@
 /**
  * The AI settings: what the AI engines read (through ui.js), and their
- * controls in the settings box.
+ * controls in the settings box; the level is in the menu bar.
  */
 'use strict';
 
