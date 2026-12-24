@@ -119,6 +119,7 @@ class Key {
 
     this.downListener = this.downHandler.bind(this);
     this.upListener = this.upHandler.bind(this);
+    this.blurListener = this.release.bind(this);
     this.subscribe();
   }
 
@@ -147,9 +148,18 @@ class Key {
   }
 
   /**
+   * The keyup of a key held while the window loses focus never arrives.
+   */
+  release() {
+    this.isDown = false;
+    this.isUp = true;
+  }
+
+  /**
    * Subscribe event listeners
    */
   subscribe() {
+    window.addEventListener('blur', this.blurListener);
     // I think an event listener for keyup should be attached
     // before the one for keydown to prevent a buggy behavior.
     // If keydown event listener were attached first and
@@ -166,7 +176,7 @@ class Key {
   unsubscribe() {
     window.removeEventListener('keydown', this.downListener);
     window.removeEventListener('keyup', this.upListener);
-    this.isDown = false;
-    this.isUp = true;
+    window.removeEventListener('blur', this.blurListener);
+    this.release();
   }
 }
