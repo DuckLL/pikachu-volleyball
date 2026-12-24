@@ -1004,10 +1004,13 @@ test('re-aim a down smash only when the standing flat survives a moving counter'
     return input.xDirection === 0 && ball.yVelocity === 0;
   };
 
-  assert.equal(standingFlat(207, 110, 8, 174, 12), true); // The return is within reach by exactly 32px.
-  assert.equal(standingFlat(215, 114, 9, 163, 11), true); // The opponent lands one step too late.
-  assert.equal(standingFlat(212, 115, 9, 174, 12, false), true);
-  assert.equal(standingFlat(212, 115, 9, 174, 12), false); // The return clears the hitter by 38px.
+  const atReachLimit = [207, 110, 8, 174, 12];
+  const lateOpponent = [215, 114, 9, 163, 11];
+  const underfoot = [212, 115, 9, 174, 12];
+  assert.equal(standingFlat(...atReachLimit), true);
+  assert.equal(standingFlat(...lateOpponent), true);
+  assert.equal(standingFlat(...underfoot, false), true);
+  assert.equal(standingFlat(...underfoot), false);
 });
 
 test('keep a rising flat when the counter can be hit back', (t) => {

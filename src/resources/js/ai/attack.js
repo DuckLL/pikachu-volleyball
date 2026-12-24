@@ -1,5 +1,6 @@
 import { planTouch, viableSetFinish, acceptOptionalAttack } from './setup.js';
 import { findRoute, walkingRetouchFrame } from './route.js';
+import { predictSmash } from './trajectory.js';
 import { true_rand } from '../rand.js';
 import { capability, delay } from '../ui.js';
 import {
@@ -30,6 +31,7 @@ import {
   isBallComingFromBackForPlayer,
   isBallComingFromFrontForPlayer,
   playerYpredictNow,
+  playerYpredictLoopJump,
   pressuresDive,
   sameside,
   samesideloss,
@@ -966,7 +968,8 @@ function adjustInitialHit(player, ball, contact, theOtherPlayer, userInput) {
 }
 
 function aimAwayFromOpponent(player, ball, contact, theOtherPlayer) {
-  const originalTrajectory = contact.predict[player.attack.direction];
+  const originalDirection = player.attack.direction;
+  const originalTrajectory = contact.predict[originalDirection];
   if (
     player.y <= theOtherPlayer.y &&
     Math.abs(
@@ -998,7 +1001,56 @@ function aimAwayFromOpponent(player, ball, contact, theOtherPlayer) {
         player.attack.direction = direction;
       }
     }
+
+    if (
+      originalDirection >= 4 &&
+      player.attack.direction === 2 &&
+      losesToMovingFlat(player, theOtherPlayer, contact.predict[2])
+    )
+      player.attack.direction = originalDirection;
   }
+}
+
+function losesToMovingFlat(player, opponent, trajectory) {
+  if (
+    !capability.anti_block ||
+    !inAntiBlockZone(opponent) ||
+    player.yVelocity >= 0 ||
+    canblockOtherPlayer(opponent, trajectory)
+  )
+    return false;
+
+  for (let t = 1; t <= -player.yVelocity && t < trajectory.length; t++) {
+    const point = trajectory[t - 1];
+    if (point.y > NET_PILLAR_TOP_TOP_Y_COORD) break;
+    if (!cantouchOtherPlayer(opponent, point, t)) continue;
+
+    const opponentSteps = t + (opponent.isPlayer2 ? 1 : 0);
+    const needsLandingReset =
+      opponent.state !== 0 &&
+      !opponent.attack.secondJump &&
+      playerYpredictNow(opponent, opponentSteps - 1) ===
+        PLAYER_TOUCHING_GROUND_Y_COORD;
+    if (
+      needsLandingReset &&
+      playerYpredictLoopJump(opponent, opponentSteps - 2) >
+        point.y + PLAYER_HALF_LENGTH
+    )
+      continue;
+
+    const reply = predictSmash(point, 3);
+    const afterHit = {
+      ...player,
+      y: player.y + player.yVelocity,
+      yVelocity: player.yVelocity + 1,
+    };
+    const counterFrame = t - (player.isPlayer2 ? 1 : 0);
+    return (
+      samesideloss(player, reply[reply.length - 1].x) &&
+      !canReturnSmash(afterHit, reply, counterFrame)
+    );
+  }
+  return false;
 }
 
 function bypassBlock(player, ball, contact, theOtherPlayer, userInput) {
