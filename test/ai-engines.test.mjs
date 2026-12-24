@@ -720,6 +720,63 @@ test('jump to counter a deep smash and wait until contact to choose the shot', (
   }
 });
 
+test('decide once per incoming smash whether to counter or receive on the ground', (t) => {
+  let roll = 0.81;
+  t.mock.method(Math, 'random', () => roll);
+  const game = new LatestPhysics(true, false);
+  const { player1, player2, ball } = game;
+  for (const counter of [false, true]) {
+    Object.assign(player1, {
+      x: 112,
+      cooldown: 4,
+      isCollisionWithBallHappened: false,
+    });
+    Object.assign(player2, { x: 264, y: 108, yVelocity: 0, state: 1 });
+    Object.assign(ball, {
+      x: 200,
+      y: 48,
+      xVelocity: -10,
+      yVelocity: 7,
+      frame: counter ? 200 : 100,
+      isPowerHit: true,
+    });
+    const [input] = advanceAI(game);
+    assert.equal(input.yDirection, counter ? -1 : 0);
+    roll = 0.79;
+    for (let i = 1; i <= (counter ? 7 : 12); i++) advanceAI(game);
+    assert.ok(player1.isCollisionWithBallHappened);
+    assert.equal(ball.isPowerHit, counter);
+  }
+});
+
+test('a winning flat counter bypasses the optional attack roll', async (t) => {
+  const { canReturnSmash } = await load('ai/prediction.js');
+  t.mock.method(Math, 'random', () => 0.99);
+  const game = new LatestPhysics(false, true);
+  const { player1, player2, ball } = game;
+  Object.assign(player1, {
+    x: 160,
+    y: 129,
+    yVelocity: -6,
+    state: 2,
+    delayBeforeNextFrame: 2,
+  });
+  Object.assign(player2, { x: 272, cooldown: 2 });
+  Object.assign(ball, {
+    x: 219,
+    y: 114,
+    xVelocity: 20,
+    yVelocity: 2,
+    frame: 768,
+    isPowerHit: true,
+  });
+  assert.equal(advanceAI(game)[1].yDirection, -1);
+  for (let i = 0; i < 5; i++) advanceAI(game);
+  assert.ok(player2.isCollisionWithBallHappened && ball.isPowerHit);
+  assert.deepEqual([ball.xVelocity, ball.yVelocity], [-20, 0]);
+  assert.equal(canReturnSmash(player1, ball.path[0].predict[3]), false);
+});
+
 test('skip an early counter if the opponent will land in the anti-block zone', (t) => {
   t.mock.method(Math, 'random', () => 0.5);
   const game = new LatestPhysics(false, true);
@@ -1551,21 +1608,66 @@ test('a last-chance dive prevents a guaranteed winner up to the hitbox edge', as
   }
 });
 
+function deepSetReception() {
+  const game = new LatestPhysics(true, false);
+  Object.assign(game.player1, { x: 36, cooldown: 10 });
+  Object.assign(game.ball, {
+    x: 66,
+    y: 157,
+    xVelocity: 0,
+    yVelocity: 13,
+    frame: 100,
+  });
+  for (let i = 0; i < 4; i++) advanceAI(game);
+  assert.ok(game.player1.isCollisionWithBallHappened && !game.ball.isPowerHit);
+  return game;
+}
+
+test('a voluntary ground set can give way to a safe normal reception', (t) => {
+  let roll;
+  t.mock.method(Math, 'random', () => roll);
+  for (const [chance, set] of [
+    [0.79, true],
+    [0.81, false],
+  ]) {
+    roll = chance;
+    const { player1, ball } = deepSetReception();
+    assert.equal(Boolean(player1.attack.route), set);
+    assert.equal(ball.xVelocity, set ? 4 : 2);
+  }
+});
+
+test('keep the set if the normal rebound would have a random direction', (t) => {
+  t.mock.method(Math, 'random', () => 0.99);
+  const game = new LatestPhysics(true, false);
+  const { player1, player2, ball } = game;
+  Object.assign(player1, { x: 178, cooldown: 2 });
+  Object.assign(player2, {
+    x: 254,
+    y: 144,
+    yVelocity: -8,
+    state: 2,
+    delayBeforeNextFrame: 2,
+  });
+  Object.assign(ball, {
+    x: 197,
+    y: 198,
+    xVelocity: -20,
+    yVelocity: 32,
+    frame: 541,
+    isPowerHit: true,
+  });
+  const [input] = advanceAI(game);
+  assert.equal(input.xDirection, -1);
+  assert.ok(player1.isCollisionWithBallHappened && player1.attack.route);
+  assert.deepEqual([ball.xVelocity, ball.yVelocity], [1, -33]);
+});
+
 test('a set can wait beyond one jump and reassess a defender moving up', (t) => {
   t.mock.method(Math, 'random', () => 0.5);
   for (const defend of [false, true]) {
-    const game = new LatestPhysics(true, false);
+    const game = deepSetReception();
     const { player1, player2, ball } = game;
-    Object.assign(player1, { x: 36, cooldown: 10 });
-    Object.assign(ball, {
-      x: 66,
-      y: 157,
-      xVelocity: 0,
-      yVelocity: 13,
-      frame: 100,
-    });
-    for (let i = 0; i < 4; i++) advanceAI(game);
-    assert.ok(player1.isCollisionWithBallHappened && !ball.isPowerHit);
     assert.equal(player1.attack.direction, null);
     for (let i = 1; i <= 37; i++) {
       if (defend) player2.x = Math.max(248, player2.x - 6);

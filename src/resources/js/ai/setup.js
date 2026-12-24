@@ -1,3 +1,4 @@
+import { true_rand } from '../rand.js';
 import { capability, delay } from '../ui.js';
 import {
   GROUND_HALF_WIDTH,
@@ -8,6 +9,8 @@ import {
 import {
   clampPlayerX,
   BLOCK_RANGE,
+  cancatch,
+  canReturnSmash,
   cantouchOtherPlayer,
   heightFromGround,
   JUMP_SPEED,
@@ -131,7 +134,7 @@ function groundSetup(player, opponent, contact, frame, choices) {
           maxDelay: t,
           setupFinish: { flat, standingOnly: direction % 2 === 0 },
         });
-        if (route) return { ...candidate, route };
+        if (route) return { ...candidate, route, shot };
       }
     }
   }
@@ -164,6 +167,35 @@ function airborneSetup(player, opponent, contact, choices, flightTime) {
     }
   }
   return best;
+}
+
+export function acceptOptionalAttack(player, ball) {
+  const { attack } = player;
+  const landingFrame = ball.frame + ball.path.length;
+  const landingX = ball.expectedLandingPointX;
+  if (
+    attack.intent?.landingFrame !== landingFrame ||
+    attack.intent?.landingX !== landingX
+  ) {
+    attack.intent = {
+      landingFrame,
+      landingX,
+      accepted: true_rand() < 32768 * 0.8,
+    };
+  }
+  return attack.intent.accepted;
+}
+
+function canReceiveNormally(player, opponent, contact, step) {
+  const x = clampPlayerX(player, player.x + 6 * step);
+  if (Math.abs(x - contact.x) > PLAYER_HALF_LENGTH) return false;
+
+  const path = predictTouch(contact, x);
+  return (
+    path !== null &&
+    (samesideloss(opponent, path[path.length - 1].x) ||
+      cancatch({ ...player, x }, { path: path.slice(0, -1) }))
+  );
 }
 
 export function planTouch(player, ball, opponent, input) {
@@ -202,6 +234,14 @@ export function planTouch(player, ball, opponent, input) {
     ? groundSetup(player, opponent, contact, frame, choices)
     : airborneSetup(player, opponent, contact, choices, flightTime);
   if (!best) return;
+  if (
+    ground &&
+    frame === 0 &&
+    canReturnSmash(opponent, best.shot, best.route.frame) &&
+    canReceiveNormally(player, opponent, contact, input.xDirection) &&
+    !acceptOptionalAttack(player, ball)
+  )
+    return;
   input.xDirection = best.step;
   if (frame) return;
   Object.assign(attack, {

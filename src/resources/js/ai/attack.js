@@ -1,4 +1,4 @@
-import { planTouch, viableSetFinish } from './setup.js';
+import { planTouch, viableSetFinish, acceptOptionalAttack } from './setup.js';
 import { findRoute, walkingRetouchFrame } from './route.js';
 import { true_rand } from '../rand.js';
 import { capability, delay } from '../ui.js';
@@ -240,7 +240,7 @@ function planUpcomingAttack(player, ball, theOtherPlayer, userInput) {
   }
   const plan = trial.attack;
   if (!plan.approach) {
-    const frame = firstCounterFrame(trial, ball, theOtherPlayer, userInput);
+    const frame = firstCounterFrame(player, ball, theOtherPlayer, userInput);
     if (frame < 1) return;
     plan.approach = { counter: true };
     plan.framesUntilHit = frame;
@@ -319,11 +319,12 @@ function counterShot(player, ball, opponent, frame) {
         avoidFlatShot(player, opponent, shot, frame, opponentYAtDecision))
     )
       continue;
+    if (!canReturnSmash(opponent, shot, frame)) return direction;
     if (
-      !canReturnSmash(opponent, shot, frame) ||
-      (direction === 3 &&
-        pressuresDive(opponent, shot, frame) &&
-        !canblockOtherPlayer(opponent, shot, frame))
+      direction === 3 &&
+      pressuresDive(opponent, shot, frame) &&
+      !canblockOtherPlayer(opponent, shot, frame) &&
+      (frame === 0 || acceptOptionalAttack(player, ball))
     )
       return direction;
   }
