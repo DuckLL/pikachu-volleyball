@@ -14,12 +14,12 @@
  * - "keys": the keyboard's arrow keys in their usual inverted T, each its
  *   own button, so several can be held with several fingers.
  *
- * The gear (top left) opens settings for which player (1P / 2P) the
+ * The touch controls button in the menu opens settings for which player (1P / 2P) the
  * controls play, which side the direction controls are on, which control,
  * and the button beside "hit".
  *
- * The menu bar is folded away to its top right corner: a menu button, which
- * unfolds the rest over the top of the screen, and the start / about button.
+ * The menu bar is folded away to its top left corner: only the menu button
+ * remains during play.
  *
  * They press the same keys a keyboard would (keydown / keyup with the key's
  * `code`, which PikaKeyboard listens for), so the menu, the game and the AI
@@ -33,6 +33,7 @@
  */
 'use strict';
 
+import { setUpLayout } from './touch_layout.js';
 import { localStorageWrapper } from './utils/local_storage_wrapper.js';
 
 /**
@@ -164,6 +165,7 @@ class KeyPresser {
   constructor() {
     /** @type {Map<string, Set<string>>} key code -> controls holding it */
     this.holders = new Map();
+    this.preview = false;
   }
 
   /**
@@ -181,7 +183,7 @@ class KeyPresser {
     }
     this.holders.set(code, holders);
     const isDown = holders.size > 0;
-    if (isDown !== wasDown) {
+    if (!this.preview && isDown !== wasDown) {
       window.dispatchEvent(
         new KeyboardEvent(isDown ? 'keydown' : 'keyup', { code, bubbles: true })
       );
@@ -262,9 +264,6 @@ export function setUpTouchControls() {
   const root = document.createElement('div');
   root.id = 'touch-controls';
   root.innerHTML = `
-    <button type="button" class="touch-gear" aria-label="${
-      labels.settings
-    }">⚙</button>
     <div class="touch-cluster touch-action">
       <div class="touch-buttons">
         <button type="button" class="touch-btn touch-hit" data-key="hit">
@@ -309,7 +308,12 @@ export function setUpTouchControls() {
       ${switchHTML('direction', SETTINGS.direction[1])}
       <div>${labels.extra}</div>
       ${switchHTML('extra', SETTINGS.extra[1])}
-      <button type="button" class="touch-settings-done">${labels.done}</button>
+      <div class="touch-footer">
+        <button type="button" class="touch-customize"></button>
+        <button type="button" class="touch-settings-done">${
+          labels.done
+        }</button>
+      </div>
     </div>`;
   document.body.appendChild(panel);
 
@@ -432,8 +436,8 @@ export function setUpTouchControls() {
         dx /= length;
         dy /= length;
       }
-      knob.style.transform = `translate(${dx * radius * 0.6}px, ${
-        dy * radius * 0.6
+      knob.style.transform = `translate(${dx * base.offsetWidth * 0.3}px, ${
+        dy * base.offsetWidth * 0.3
       }px)`;
       pressXY(
         'joystick',
@@ -516,9 +520,16 @@ export function setUpTouchControls() {
     panel.classList.toggle('hidden', !open);
     panel.dispatchEvent(new Event('touchsettingschange'));
   };
-  root
-    .querySelector('.touch-gear')
-    .addEventListener('click', () => openSettings(true));
+  const layout = setUpLayout(
+    root,
+    panel,
+    settings,
+    () => {
+      releaseAll();
+      presser.preview = root.classList.contains('layout-active');
+    },
+    () => openSettings(false)
+  );
   panel
     .querySelector('.touch-settings-done')
     .addEventListener('click', () => openSettings(false));
@@ -534,22 +545,57 @@ export function setUpTouchControls() {
       settings[name] = value;
       localStorageWrapper.set(SETTINGS[name][0], value);
       show();
+      layout.refresh();
     });
   }
   show();
+  layout.refresh();
 
-  // The menu bar, folded to a menu button beside the start / about button
   const menuBar = document.getElementById('menu-bar');
   const aboutBtn = document.getElementById('about-btn');
   if (menuBar && aboutBtn) {
+    const gear = document.createElement('button');
+    gear.type = 'button';
+    gear.className = 'btn touch-gear';
+    gear.addEventListener('click', () => openSettings(true));
+    gear.textContent = labels.settings;
     const menuBtn = document.createElement('button');
     menuBtn.type = 'button';
     menuBtn.className = 'btn touch-menu-btn';
     menuBtn.setAttribute('aria-label', labels.menu);
+    menuBtn.setAttribute('aria-expanded', 'false');
     menuBtn.textContent = '☰';
-    aboutBtn.before(menuBtn);
+    aboutBtn.before(menuBtn, gear);
+
+    const shade = document.createElement('div');
+    shade.className = 'touch-menu-shade';
+    menuBar.after(shade);
+    const setMenuOpen = (open) => {
+      if (menuBar.classList.contains('touch-menu-open') === open) return;
+      releaseAll();
+      menuBar.classList.toggle('touch-menu-open', open);
+      menuBtn.setAttribute('aria-expanded', String(open));
+      menuBtn.textContent = open ? '×' : '☰';
+      menuBar.dispatchEvent(new Event('touchmenuchange'));
+    };
     menuBtn.addEventListener('click', () => {
-      menuBar.classList.toggle('touch-menu-open');
+      setMenuOpen(!menuBar.classList.contains('touch-menu-open'));
+    });
+    shade.addEventListener('click', () => setMenuOpen(false));
+    menuBar.addEventListener('click', (event) => {
+      const button = /** @type {Element} */ (event.target).closest('button');
+      if (
+        button &&
+        !button.matches('.touch-menu-btn, .dropdown-btn, .submenu-btn')
+      ) {
+        setMenuOpen(false);
+      }
+    });
+    window.addEventListener('keydown', (event) => {
+      if (event.code !== 'Escape') return;
+      if (panel.classList.contains('layout-active')) layout.cancel();
+      else if (!panel.classList.contains('hidden')) openSettings(false);
+      else if (menuBar.classList.contains('touch-menu-open')) menuBtn.click();
     });
   }
 

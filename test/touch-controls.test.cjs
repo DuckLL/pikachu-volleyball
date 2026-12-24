@@ -68,7 +68,16 @@ function setUpControls() {
   const root = new FakeElement();
   const panel = new FakeElement();
   const pad = new FakeElement();
+  const menu = new FakeElement();
+  const about = new FakeElement();
   const gear = new FakeElement();
+  const trigger = new FakeElement();
+  const shade = new FakeElement();
+  trigger.setAttribute = (key, value) => {
+    trigger[key] = value;
+  };
+  about.before = () => {};
+  menu.after = () => {};
   const buttons = Object.fromEntries(
     ['hit', 'extra', 'up', 'left', 'down', 'right'].map((name) => [
       name,
@@ -94,7 +103,6 @@ function setUpControls() {
     '.touch-knob': new FakeElement(),
     '.touch-dpad': pad,
     '.touch-extra': buttons.extra,
-    '.touch-gear': gear,
   };
   root.querySelector = (selector) => elements[selector];
   root.querySelectorAll = (selector) =>
@@ -116,13 +124,14 @@ function setUpControls() {
       "import { localStorageWrapper } from './utils/local_storage_wrapper.js';",
       ''
     )
+    .replace("import { setUpLayout } from './touch_layout.js';", '')
     .replaceAll('export function', 'function');
-  let created = 0;
+  const elementsToCreate = [root, panel, gear, trigger, shade];
   const document = {
     documentElement: { lang: 'en', classList: new FakeElement().classList },
     body: { appendChild() {} },
-    createElement: () => (created++ === 0 ? root : panel),
-    getElementById: () => null,
+    createElement: () => elementsToCreate.shift(),
+    getElementById: (id) => ({ 'menu-bar': menu, 'about-btn': about }[id]),
   };
   const window = {
     matchMedia: () => ({ matches: false }),
@@ -136,6 +145,7 @@ function setUpControls() {
   const context = {
     document,
     window,
+    setUpLayout: () => ({ refresh() {} }),
     location: { search: '?touch=1' },
     URLSearchParams,
     Event,
@@ -148,7 +158,18 @@ function setUpControls() {
     localStorageWrapper: { get: () => null, set() {} },
   };
   vm.runInNewContext(source + '\nsetUpTouchControls();', context);
-  return { root, panel, pad, gear, buttons, pressed, keyboardEvents };
+  return {
+    root,
+    panel,
+    pad,
+    gear,
+    buttons,
+    pressed,
+    keyboardEvents,
+    menu,
+    trigger,
+    shade,
+  };
 }
 
 test('pad restores a held direction after a second finger taps the opposite side', () => {
@@ -197,4 +218,21 @@ test('opening settings releases held controls and announces its visibility', () 
   gear.fire('click');
   assert.equal(pressed.has('KeyG'), false);
   assert.deepEqual(visibility, [true]);
+});
+
+test('the mobile menu releases held inputs and dismisses on a backdrop tap', () => {
+  const { menu, trigger, shade, buttons, pressed } = setUpControls();
+  const changes = [];
+  menu.addEventListener('touchmenuchange', () =>
+    changes.push(menu.classList.contains('touch-menu-open'))
+  );
+  buttons.right.fire('pointerdown', 1);
+  buttons.hit.fire('pointerdown', 2);
+  assert.equal(pressed.size, 2);
+  trigger.fire('click');
+  assert.equal(pressed.size, 0);
+  assert.equal(trigger['aria-expanded'], 'true');
+  shade.fire('click');
+  assert.equal(trigger['aria-expanded'], 'false');
+  assert.deepEqual(changes, [true, false]);
 });

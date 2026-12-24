@@ -66,6 +66,7 @@ const PauseReason = {
   messageBox: 2,
   dropdown: 1,
   touchSettings: 4,
+  touchMenu: 5,
 };
 
 const DEFAULT_SHARED_OPTIONS = {
@@ -148,6 +149,14 @@ const pauseResumeManager = {
 export function setUpUI(pikaVolley, ticker) {
   const touchSettings = document.getElementById('touch-settings');
   if (touchSettings) {
+    const menuBar = document.getElementById('menu-bar');
+    menuBar.addEventListener('touchmenuchange', () => {
+      if (menuBar.classList.contains('touch-menu-open')) {
+        pauseResumeManager.pause(pikaVolley, PauseReason.touchMenu);
+      } else {
+        pauseResumeManager.resume(pikaVolley, PauseReason.touchMenu);
+      }
+    });
     touchSettings.addEventListener('touchsettingschange', () => {
       if (touchSettings.classList.contains('hidden')) {
         pauseResumeManager.resume(pikaVolley, PauseReason.touchSettings);
@@ -292,7 +301,7 @@ export function setUpUI(pikaVolley, ticker) {
 
   // hide or show menubar if the user presses the "esc" key
   window.addEventListener('keydown', (event) => {
-    if (event.code === 'Escape') {
+    if (event.code === 'Escape' && !touchSettings) {
       const menuBar = document.getElementById('menu-bar');
       if (menuBar.classList.contains('hidden')) {
         menuBar.classList.remove('hidden');
