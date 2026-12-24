@@ -745,7 +745,6 @@
         const notificationBox = document.getElementById(
           'update-notification-message-box'
         );
-        const elementList = document.getElementsByClassName('fade-in-box');
         const updateNowButton = document.getElementById('update-now');
         const laterButton = document.getElementById('later');
 
@@ -757,9 +756,6 @@
           notificationBox.classList.add('hidden');
         });
 
-        for (const element of elementList) {
-          element.classList.add('hidden');
-        }
         notificationBox.classList.remove('hidden');
       }
 

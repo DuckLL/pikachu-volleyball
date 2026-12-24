@@ -265,6 +265,7 @@ span.check {
   animation-duration: 0.5s;
 }
 .fade-in-box.update {
+  z-index: 11; /* over any other box, which stays open underneath */
   background-color: var(--update-fade-in-box-background-color);
   color: #232629;
 }
