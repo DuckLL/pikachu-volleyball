@@ -3,7 +3,7 @@
  * today's UI. Engines are extracted from the git tags by
  * scripts/extract-engines.mjs and loaded on demand.
  *
- * The choice is remembered, and ?ai=<id> in the URL overrides it (the old
+ * The choice is remembered until a newer AI is released, and ?ai=<id> in the URL overrides it (the old
  * /version/<code>/ pages redirect there).
  */
 'use strict';
@@ -35,6 +35,17 @@ const AI_OPTION_IDS = [
  */
 function findEngine(id) {
   return AI_ENGINES.find((engine) => engine.id === id);
+}
+
+/**
+ * The choice is stored as "<chosen id>@<newest id at that time>". It lapses
+ * when a newer AI is released, so that everyone gets to play it; so do the
+ * choices stored before the newest id was recorded.
+ * @return {import('./engines/index.js').AIEngine|undefined}
+ */
+function loadChoice() {
+  const [id, newest] = (localStorageWrapper.get(STORAGE_KEY) || '').split('@');
+  return newest === DEFAULT_AI_ENGINE.id ? findEngine(id) : undefined;
 }
 
 /**
@@ -111,13 +122,15 @@ export function setUpAIVersionSelect() {
       }
     }
     if (engine) {
-      localStorageWrapper.set(STORAGE_KEY, engine.id);
+      localStorageWrapper.set(
+        STORAGE_KEY,
+        `${engine.id}@${DEFAULT_AI_ENGINE.id}`
+      );
       apply(engine);
     }
   });
   const fromUrl = findEngine(new URLSearchParams(location.search).get('ai'));
-  const saved = findEngine(localStorageWrapper.get(STORAGE_KEY));
-  apply(fromUrl || saved || DEFAULT_AI_ENGINE);
+  apply(fromUrl || loadChoice() || DEFAULT_AI_ENGINE);
 }
 
 /**
