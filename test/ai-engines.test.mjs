@@ -581,6 +581,57 @@ test('delay a net block to cover both standing and moving flat and down smashes'
   }
 });
 
+test('the first block step keeps all four net smashes in reach', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  for (const right of [true, false]) {
+    const side = right ? 1 : -1;
+    for (const moving of [false, true]) {
+      for (const down of [true, false]) {
+        const game = new LatestPhysics(!right, right);
+        const player = right ? game.player2 : game.player1;
+        const opponent = right ? game.player1 : game.player2;
+        player.x = 216 + 56 * side;
+        Object.assign(opponent, {
+          x: 216 - 32 * side,
+          y: 186,
+          yVelocity: -12,
+          state: 1,
+        });
+        const { ball } = game;
+        Object.assign(ball, {
+          x: 216 + 2 * side,
+          y: 150,
+          xVelocity: -10 * side,
+          yVelocity: -9,
+          frame: 26118,
+        });
+
+        for (let frame = 0; frame < 6; frame++) {
+          const hit = frame === 1;
+          const keys = [{}, {}];
+          keys[Number(!right)] = {
+            xDirection: hit && moving ? side : 0,
+            yDirection: hit && down ? 1 : 0,
+            powerHit: Number(hit),
+          };
+          game.runEngineForNextFrame(keys);
+          if (frame === 0)
+            assert.deepEqual([player.x, player.y], [216 + 50 * side, 228]);
+          if (hit) {
+            assert.deepEqual([ball.x, ball.y], [216 - 18 * side, 133]);
+            assert.deepEqual(
+              [ball.xVelocity, ball.yVelocity],
+              [(moving ? 20 : 10) * side, down ? 30 : 0]
+            );
+          }
+          if (player.isCollisionWithBallHappened) break;
+        }
+        assert.equal(player.isCollisionWithBallHappened, true);
+      }
+    }
+  }
+});
+
 test('stay grounded for the wall rebound when a fast flat smash clears the block', (t) => {
   t.mock.method(Math, 'random', () => 0.5);
   const game = new LatestPhysics(false, true);
