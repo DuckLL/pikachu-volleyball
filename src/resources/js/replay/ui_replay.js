@@ -177,13 +177,13 @@ export function setUpUI() {
   const fpsInput = document.getElementById('fps-input');
   fpsInput.addEventListener('change', (e) => {
     // @ts-ignore
-    let value = e.target.value;
-    if (value < 0) {
-      value = 0;
-    } else if (value > 60) {
-      value = 60;
+    const fps = parseInt(e.target.value);
+    if (Number.isNaN(fps)) {
+      adjustFPSInputValue();
+      return;
     }
-    replayPlayer.adjustPlaybackSpeedFPS(value);
+    // A maxFPS of 0 would mean "no limit" to the ticker.
+    replayPlayer.adjustPlaybackSpeedFPS(Math.min(Math.max(fps, 1), 60));
     unselectSpeedBtns();
   });
 
@@ -356,6 +356,7 @@ export function noticeFileOpenError() {
   const noticeBoxFileOpenError = document.getElementById(
     'notice-file-open-error'
   );
+  document.getElementById('loading-box').classList.add('hidden');
   noticeBoxFileOpenError.classList.remove('hidden');
 }
 
