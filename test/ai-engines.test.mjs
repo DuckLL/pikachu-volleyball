@@ -821,9 +821,10 @@ test('P1 receives the standing spike after jumping to block at the net', (t) => 
   const [receive] = advanceAI(game);
   assert.equal(receive.powerHit, 0);
   assert.ok(player1.isCollisionWithBallHappened);
-  assert.deepEqual([ball.x, ball.y, ball.xVelocity, ball.yVelocity], [
-    210, 205, 10, -32,
-  ]);
+  assert.deepEqual(
+    [ball.x, ball.y, ball.xVelocity, ball.yVelocity],
+    [210, 205, 10, -32]
+  );
 });
 
 test('a canceled smash steps only when one stride can recover the contact', (t) => {
@@ -831,7 +832,14 @@ test('a canceled smash steps only when one stride can recover the contact', (t) 
   for (const right of [false, true]) {
     const forward = right ? -1 : 1;
     const contactX = 216 - forward * 20;
-    for (const gap of [27, 32, 33, 38, 39]) {
+    for (const [gap, state, step, touches] of [
+      [27, 1, 0, true],
+      [32, 1, 0, true],
+      [33, 1, forward, true],
+      [38, 1, forward, true],
+      [39, 1, 0, false],
+      [38, 2, 0, false], // A smash already in progress cannot make a soft touch.
+    ]) {
       const game = new LatestPhysics(!right, right);
       const player = right ? game.player2 : game.player1;
       const opponent = right ? game.player1 : game.player2;
@@ -839,7 +847,7 @@ test('a canceled smash steps only when one stride can recover the contact', (t) 
         x: contactX - forward * gap,
         y: 213,
         yVelocity: -14,
-        state: 1,
+        state,
       });
       Object.assign(player.attack, {
         framesUntilHit: 0,
@@ -864,8 +872,44 @@ test('a canceled smash steps only when one stride can recover the contact', (t) 
 
       const input = advanceAI(game)[Number(right)];
       assert.equal(input.powerHit, 0);
-      assert.equal(input.xDirection, gap > 32 && gap <= 38 ? forward : 0);
-      assert.equal(player.isCollisionWithBallHappened, gap <= 38);
+      assert.equal(input.xDirection, step);
+      assert.equal(player.isCollisionWithBallHappened, touches);
+    }
+  }
+});
+
+test('leave an outgoing ball alone and wait for a later counter', (t) => {
+  t.mock.method(Math, 'random', () => 0.4);
+  for (const outgoing of [true, false]) {
+    const game = new LatestPhysics(true, false);
+    const { player1, player2, ball } = game;
+    Object.assign(player1, {
+      x: outgoing ? 166 : 178,
+      y: outgoing ? 186 : 174,
+      yVelocity: outgoing ? -12 : -11,
+      state: 1,
+    });
+    Object.assign(player1.attack, { framesUntilHit: 0, direction: 3 });
+    if (outgoing) player2.x = 248;
+    else Object.assign(player2, { x: 256, y: 228, yVelocity: 16, state: 1 });
+    Object.assign(ball, {
+      x: outgoing ? 195 : 222,
+      y: outgoing ? 153 : 133,
+      xVelocity: outgoing ? 7 : -10,
+      yVelocity: outgoing ? -8 : 9,
+      isPowerHit: !outgoing,
+      frame: 100,
+    });
+
+    const [wait] = advanceAI(game);
+    assert.deepEqual(wait, { xDirection: 0, yDirection: 0, powerHit: 0 });
+    assert.equal(player1.isCollisionWithBallHappened, false);
+    if (outgoing) {
+      assert.ok(ball.expectedLandingPointX > 216);
+    } else {
+      assert.equal(advanceAI(game)[0].powerHit, 1);
+      assert.ok(player1.isCollisionWithBallHappened);
+      assert.ok(ball.isPowerHit && ball.xVelocity > 0);
     }
   }
 });

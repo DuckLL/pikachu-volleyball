@@ -24,6 +24,7 @@ import {
   canReachX,
   canReturnSmash,
   cantouchOtherPlayer,
+  cantouchSelf,
   requiredHitStep,
   cancatch,
   isBallComingFromBackForPlayer,
@@ -1067,12 +1068,32 @@ function bypassBlock(player, ball, contact, theOtherPlayer, userInput) {
   }
 }
 
+function mustStepToReceive(player, ball) {
+  return (
+    player.state === 1 &&
+    !player.isCollisionWithBallHappened &&
+    !canReachX(player, ball.x, 0) &&
+    cantouchSelf(player, ball, 0) &&
+    samesideloss(player, ball.expectedLandingPointX) &&
+    // Waiting spends this horizontal step while the jump continues.
+    !ball.path.some(
+      (point, frame) =>
+        frame > 0 &&
+        canReachX(player, point.x, frame) &&
+        cantouchSelf(player, point, frame)
+    )
+  );
+}
+
 function setSmashInput(player, ball, userInput, checkStep) {
   const { attack } = player;
   const { direction, framesUntilSecondHit, secondJump } = attack;
   userInput.yDirection = Math.floor(Math.abs(direction) / 2) - 1;
   if (direction % 2 === 0) {
-    userInput.xDirection = 0;
+    userInput.xDirection =
+      !userInput.powerHit && mustStepToReceive(player, ball)
+        ? Math.sign(ball.x - player.x)
+        : 0;
   } else if (userInput.xDirection === 0) {
     userInput.xDirection = (player.isPlayer2 ? -1 : 1) * Math.sign(direction);
   }
