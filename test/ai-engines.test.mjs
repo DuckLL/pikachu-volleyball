@@ -32,6 +32,13 @@ fs.copyFileSync(
 fs.cpSync(path.join(jsDir, 'ai'), path.join(scratch, 'js/ai'), {
   recursive: true,
 });
+fs.mkdirSync(path.join(scratch, 'js/replay'));
+for (const file of ['replay_path.js', 'replay_checkpoints.js']) {
+  fs.copyFileSync(
+    path.join(jsDir, 'replay', file),
+    path.join(scratch, 'js/replay', file)
+  );
+}
 fs.copyFileSync(path.join(jsDir, 'rand.js'), path.join(scratch, 'js/rand.js'));
 fs.writeFileSync(
   path.join(scratch, 'js/ui.js'),
@@ -250,6 +257,120 @@ test('every extracted engine is its git tag with the AI kept off the seeded RNG'
         ? `engines/v${engine.id}/physics.js differs from ${engine.tag}; rerun node scripts/extract-engines.mjs`
         : `main's physics.js changed since ${engine.tag}; run node scripts/extract-engines.mjs (main's engine is then listed as "dev")`
     );
+  }
+});
+
+test('replay builds the visible forecast from the pre-smash ball after silent frames', async () => {
+  const { saveReplayPathOrigin, restoreReplayPath } = await load(
+    'replay/replay_path.js'
+  );
+  const regular = new LatestPhysics(false, false);
+  const replay = new LatestPhysics(false, false, saveReplayPathOrigin);
+  for (const game of [regular, replay]) {
+    const { player2, ball } = game;
+    Object.assign(player2, { x: 248, y: 186, yVelocity: -12, state: 1 });
+    Object.assign(ball, {
+      x: 210,
+      y: 151,
+      xVelocity: 10,
+      yVelocity: -10,
+      frame: 225,
+    });
+    advanceAI(game);
+    game.runEngineForNextFrame([
+      {},
+      { xDirection: 0, yDirection: 1, powerHit: 1 },
+    ]);
+  }
+  const { ball } = replay;
+  assert.equal(ball.yVelocity, 30);
+  assert.equal(ball.path.length, 1);
+  assert.equal(ball.path[0].yVelocity, -8);
+  restoreReplayPath(ball);
+  assert.equal(ball.expectedLandingPointX, regular.ball.expectedLandingPointX);
+  assert.deepEqual(ball.path[0].predict, regular.ball.path[0].predict);
+  assert.deepEqual(
+    ball.path.map((p) => [p.x, p.y]),
+    regular.ball.path.map((p) => [p.x, p.y])
+  );
+  const path = ball.path;
+  restoreReplayPath(ball);
+  assert.equal(ball.path, path);
+});
+
+test('long replay checkpoints are bounded and reusable after rewinding', async () => {
+  const { ReplayCheckpoints } = await load('replay/replay_checkpoints.js');
+  const sprite = {
+    x: 0,
+    y: 0,
+    visible: true,
+    alpha: 1,
+    children: [],
+    scale: { x: 1, y: 1, set() {} },
+    position: {
+      set(x, y) {
+        sprite.x = x;
+        sprite.y = y;
+      },
+    },
+  };
+  const game = {
+    container: sprite,
+    player1: sprite,
+    player2: sprite,
+    ball: sprite,
+    punch: sprite,
+    ballHyper: sprite,
+    ballTrail: sprite,
+    shadows: {},
+    messages: {},
+    cloudContainer: sprite,
+    waveContainer: sprite,
+    scoreBoards: [sprite, sprite],
+    cloudArray: [{ x: 1 }],
+    wave: { yCoords: [2] },
+  };
+  const audio = { sounds: { bgm: { center: { isPlaying: false } } } };
+  const replay = {
+    inputs: { length: 300000 },
+    replayFrameCounter: 0,
+    physics: new LatestPhysics(false, false),
+    scores: [0, 0],
+    audio,
+    fakeAudio: audio,
+    view: {
+      intro: { container: sprite, mark: sprite },
+      menu: { container: sprite },
+      game,
+      fadeInOut: { black: sprite },
+    },
+    gameRng: { state: () => sprite.x },
+    setGameRng(state) {
+      this.seed = state;
+    },
+  };
+  const cache = new ReplayCheckpoints(replay);
+  for (let i = 1; i <= replay.inputs.length; i++) {
+    replay.replayFrameCounter = i;
+    sprite.x = i;
+    replay.physics.player1.x = i;
+    replay.scores[0] = i;
+    game.wave.yCoords[0] = i;
+    cache.record(replay);
+  }
+  assert.ok(cache.entries.length <= 257);
+  for (const frame of [299999, 0, 50000, 299999]) {
+    cache.restore(replay, frame);
+    const expected = frame - (frame % cache.interval);
+    assert.equal(replay.replayFrameCounter, expected);
+    assert.equal(replay.seed, expected);
+    assert.equal(sprite.x, expected);
+    assert.equal(replay.scores[0], expected);
+    assert.equal(game.wave.yCoords[0], expected || 2);
+    assert.equal(replay.physics.player1.x, expected || 36);
+    game.wave.yCoords[0] = -1;
+    replay.scores[0] = -1;
+    cache.record(replay);
   }
 });
 

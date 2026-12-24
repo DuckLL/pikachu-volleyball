@@ -1,14 +1,14 @@
 /**
  * Analysis overlay for the replay viewer: the ball's coming path, the six
  * predicted paths after a hit (the ones the AI weighs), and hitboxes for the
- * players and the net pillar. The physics engines compute ball.path and the
- * predictions every frame; this only draws them.
+ * players and the net pillar. Only displayed frames need a full forecast.
  *
  * From the replay viewer DuckLL added to the P2P online version
  * (DuckLL/pikachu-volleyball-p2p-online, branch "predict"); the switches are
  * in ui_replay.js.
  */
 'use strict';
+import { restoreReplayPath } from './replay_path.js';
 import { Graphics } from '@pixi/graphics';
 import { showPath, predict, showHitboxes } from './ui_replay.js';
 
@@ -53,6 +53,7 @@ export class ReplayOverlay {
     for (const graphics of this.predict) {
       graphics.clear();
     }
+    restoreReplayPath(ball);
     const path = Array.isArray(ball.path) ? ball.path : [];
     if (path.length === 0) {
       return;

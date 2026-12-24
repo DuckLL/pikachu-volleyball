@@ -52,8 +52,14 @@ export class PikaPhysics {
    * Create a physics pack
    * @param {boolean} isPlayer1Computer Is player on the left (player 1) controlled by computer?
    * @param {boolean} isPlayer2Computer Is player on the right (player 2) controlled by computer?
+   * @param {(ball: Ball) => void} [updateTrajectory] Replay defers forecasts until display.
    */
-  constructor(isPlayer1Computer, isPlayer2Computer) {
+  constructor(
+    isPlayer1Computer,
+    isPlayer2Computer,
+    updateTrajectory = calculateExpectedLandingPointXFor
+  ) {
+    this.updateTrajectory = updateTrajectory;
     this.player1 = new Player(false, isPlayer1Computer);
     this.player2 = new Player(true, isPlayer2Computer);
     this.ball = new Ball(false);
@@ -70,7 +76,8 @@ export class PikaPhysics {
       this.player1,
       this.player2,
       this.ball,
-      userInputArray
+      userInputArray,
+      this.updateTrajectory
     );
     return isBallTouchingGournd;
   }
@@ -279,12 +286,19 @@ class Ball {
  * @param {Player} player2 player on the right side
  * @param {Ball} ball ball
  * @param {PikaUserInput[]} userInputArray userInputArray[0]: user input for player 1, userInputArray[1]: user input for player 2
+ * @param {(ball: Ball) => void} updateTrajectory
  * @return {boolean} Is ball tounching ground?
  */
-function physicsEngine(player1, player2, ball, userInputArray) {
+function physicsEngine(
+  player1,
+  player2,
+  ball,
+  userInputArray,
+  updateTrajectory
+) {
   const isBallTouchingGround =
     processCollisionBetweenBallAndWorldAndSetBallPosition(ball);
-  calculateExpectedLandingPointXFor(ball);
+  updateTrajectory(ball);
 
   let player;
   let theOtherPlayer;

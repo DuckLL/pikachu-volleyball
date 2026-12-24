@@ -155,14 +155,7 @@ class ReplayPlayer {
     hideNoticeEndOfReplay();
     this.ticker.stop();
 
-    // Cleanup previous pikaVolley
-    this.pikaVolley.initializeForReplay();
-
-    if (frameNumber > 0) {
-      for (let i = 0; i < frameNumber; i++) {
-        this.pikaVolley.gameLoopSilent();
-      }
-    }
+    this.pikaVolley.seekToFrame(frameNumber);
     this.pikaVolley.overlay.update(this.pikaVolley.physics);
     this.renderer.render(this.stage);
     showTimeCurrent(this.pikaVolley.timeCurrent);

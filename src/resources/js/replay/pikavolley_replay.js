@@ -17,6 +17,8 @@ import { Cloud, Wave } from '../cloud_and_wave.js';
 import { PikaPhysics } from '../physics.js';
 import { convert5bitNumberToUserInput } from '../utils/input_conversion.js';
 import { ReplayOverlay } from './replay_overlay.js';
+import { ReplayCheckpoints } from './replay_checkpoints.js';
+import { saveReplayPathOrigin } from './replay_path.js';
 import {
   noticeEndOfReplay,
   moveScrubberTo,
@@ -63,9 +65,8 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
       getInput: () => {},
     };
     this.keyboardArray = [this.player1Keyboard, this.player2Keyboard];
-    this.willDisplayChat = true;
+    this.seeking = false;
     this.overlay = new ReplayOverlay(this.view.game.container);
-    this.willDrawOverlay = true;
 
     const fakeSound = {
       play: () => {},
@@ -96,18 +97,6 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
       },
     };
 
-    this.initializeForReplay();
-  }
-
-  /**
-   * This is mainly for reinitialization for reusing the PikachuVolleyballReplay object
-   */
-  initializeForReplay() {
-    // Stop if sounds are playing
-    for (const prop in this.audio.sounds) {
-      this.audio.sounds[prop].stop();
-    }
-
     this.timeCurrent = 0; // unit: second
     this.timeBGM = 0;
     this.isBGMPlaying = false;
@@ -116,13 +105,8 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
     this.optionsCounter = 0;
 
     // Set the same RNG (used for the game) for both peers
-    const customRng = seedrandom.alea(this.roomId.slice(10));
-    setCustomRng(customRng);
-
-    // Set the same RNG (used for displaying chat messages) for both peers
-    const rngForPlayer1Chat = seedrandom.alea(this.roomId.slice(10, 15));
-    const rngForPlayer2Chat = seedrandom.alea(this.roomId.slice(15));
-    setChatRngs(rngForPlayer1Chat, rngForPlayer2Chat);
+    this.setGameRng(true);
+    this.resetChatRngs();
 
     // Reinitialize things which needs exact RNG
     this.view.game.cloudArray = [];
@@ -131,32 +115,23 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
       this.view.game.cloudArray.push(new Cloud());
     }
     this.view.game.wave = new Wave();
-    this.view.intro.visible = false;
-    this.view.menu.visible = false;
-    this.view.game.visible = false;
-    this.view.fadeInOut.visible = false;
-
-    this.physics = new PikaPhysics(true, true);
+    this.physics = new PikaPhysics(true, true, saveReplayPathOrigin);
 
     this.normalFPS = 25;
-    this.slowMotionFPS = 5;
-    this.SLOW_MOTION_FRAMES_NUM = 6;
-    this.slowMotionFramesLeft = 0;
-    this.slowMotionNumOfSkippedFrames = 0;
-    this.selectedWithWho = 0;
-    this.scores = [0, 0];
-    this.winningScore = 15;
-    this.gameEnded = false;
-    this.roundEnded = false;
-    this.isPlayer2Serve = false;
-    this.frameCounter = 0;
-    this.noInputFrameCounter = 0;
-
-    this.paused = false;
-    this.isStereoSound = true;
-    this._isPracticeMode = false;
     this.isRoomCreatorPlayer2 = false;
-    this.state = this.intro;
+    this.checkpoints = new ReplayCheckpoints(this);
+  }
+
+  setGameRng(state) {
+    this.gameRng = seedrandom.alea(this.roomId.slice(10), { state });
+    setCustomRng(this.gameRng);
+  }
+
+  resetChatRngs() {
+    setChatRngs(
+      seedrandom.alea(this.roomId.slice(10, 15)),
+      seedrandom.alea(this.roomId.slice(15))
+    );
   }
 
   /**
@@ -167,20 +142,7 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
   intro() {
     if (this.frameCounter === 0) {
       this.selectedWithWho = 0;
-      if (this.nicknames) {
-        displayNicknameFor(this.nicknames[0], this.isRoomCreatorPlayer2);
-        displayNicknameFor(this.nicknames[1], !this.isRoomCreatorPlayer2);
-      }
-      if (this.partialPublicIPs) {
-        displayPartialIPFor(
-          this.partialPublicIPs[0],
-          this.isRoomCreatorPlayer2
-        );
-        displayPartialIPFor(
-          this.partialPublicIPs[1],
-          !this.isRoomCreatorPlayer2
-        );
-      }
+      if (!this.seeking) this.showPlayerLabels();
     }
     super.intro();
   }
@@ -195,36 +157,56 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
     super.menu();
     if (this.selectedWithWho !== selectedWithWho) {
       this.isRoomCreatorPlayer2 = !this.isRoomCreatorPlayer2;
-      if (this.nicknames) {
-        displayNicknameFor(this.nicknames[0], this.isRoomCreatorPlayer2);
-        displayNicknameFor(this.nicknames[1], !this.isRoomCreatorPlayer2);
-      }
-      if (this.partialPublicIPs) {
-        displayPartialIPFor(
-          this.partialPublicIPs[0],
-          this.isRoomCreatorPlayer2
-        );
-        displayPartialIPFor(
-          this.partialPublicIPs[1],
-          !this.isRoomCreatorPlayer2
-        );
-      }
+      if (!this.seeking) this.showPlayerLabels();
     }
   }
 
-  /**
-   * Game loop which play no sound, display no chat, does not move scrubber
-   */
-  gameLoopSilent() {
+  showPlayerLabels() {
+    if (this.nicknames) {
+      displayNicknameFor(this.nicknames[0], this.isRoomCreatorPlayer2);
+      displayNicknameFor(this.nicknames[1], !this.isRoomCreatorPlayer2);
+    }
+    if (this.partialPublicIPs) {
+      displayPartialIPFor(this.partialPublicIPs[0], this.isRoomCreatorPlayer2);
+      displayPartialIPFor(this.partialPublicIPs[1], !this.isRoomCreatorPlayer2);
+    }
+  }
+
+  seekToFrame(frame) {
+    const target = Math.max(
+      0,
+      Math.min(this.inputs.length, Math.ceil(frame) || 0)
+    );
     const audio = this.audio;
-    this.willDisplayChat = false;
-    this.willDrawOverlay = false;
+    for (const sound of Object.values(audio.sounds)) sound.stop();
+    this.checkpoints.restore(this, target);
+    this.resetChatRngs();
+    this.seeking = true;
     // @ts-ignore
     this.audio = this.fakeAudio;
-    this.gameLoop();
-    this.willDisplayChat = true;
-    this.willDrawOverlay = true;
-    this.audio = audio;
+    try {
+      while (this.replayFrameCounter < target) this.gameLoop();
+    } finally {
+      this.audio = audio;
+      this.seeking = false;
+    }
+    this.showPlayerLabels();
+    this.readInputs(target - 1);
+    showKeyboardInputs(this.player1Keyboard, this.player2Keyboard);
+    moveScrubberTo(target);
+    setTickerMaxFPSAccordingToNormalFPS(this.normalFPS);
+  }
+
+  readInputs(frame) {
+    const input = this.inputs[frame] || 0;
+    const player1Input = convert5bitNumberToUserInput(input >>> 5);
+    const player2Input = convert5bitNumberToUserInput(input % (1 << 5));
+    this.player1Keyboard.xDirection = player1Input.xDirection;
+    this.player1Keyboard.yDirection = player1Input.yDirection;
+    this.player1Keyboard.powerHit = player1Input.powerHit;
+    this.player2Keyboard.xDirection = player2Input.xDirection;
+    this.player2Keyboard.yDirection = player2Input.yDirection;
+    this.player2Keyboard.powerHit = player2Input.powerHit;
   }
 
   /**
@@ -237,20 +219,11 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
       return;
     }
 
-    moveScrubberTo(this.replayFrameCounter);
+    if (!this.seeking) moveScrubberTo(this.replayFrameCounter);
 
-    const usersInputNumber = this.inputs[this.replayFrameCounter];
-    const player1Input = convert5bitNumberToUserInput(usersInputNumber >>> 5);
-    const player2Input = convert5bitNumberToUserInput(
-      usersInputNumber % (1 << 5)
-    );
-    this.player1Keyboard.xDirection = player1Input.xDirection;
-    this.player1Keyboard.yDirection = player1Input.yDirection;
-    this.player1Keyboard.powerHit = player1Input.powerHit;
-    this.player2Keyboard.xDirection = player2Input.xDirection;
-    this.player2Keyboard.yDirection = player2Input.yDirection;
-    this.player2Keyboard.powerHit = player2Input.powerHit;
-    showKeyboardInputs(player1Input, player2Input);
+    this.readInputs(this.replayFrameCounter);
+    if (!this.seeking)
+      showKeyboardInputs(this.player1Keyboard, this.player2Keyboard);
 
     let options = this.options[this.optionsCounter];
     while (options && options[0] === this.replayFrameCounter) {
@@ -266,7 +239,7 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
             this.normalFPS = 30;
             break;
         }
-        setTickerMaxFPSAccordingToNormalFPS(this.normalFPS);
+        if (!this.seeking) setTickerMaxFPSAccordingToNormalFPS(this.normalFPS);
       }
       if (options[1].winningScore) {
         switch (options[1].winningScore) {
@@ -295,7 +268,7 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
 
     let chat = this.chats[this.chatCounter];
     while (chat && chat[0] === this.replayFrameCounter) {
-      if (this.willDisplayChat) {
+      if (!this.seeking) {
         displayChatMessageAt(chat[2], chat[1]);
       }
       this.chatCounter++;
@@ -306,7 +279,8 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
     this.physics.player1.isComputer = false;
     this.physics.player2.isComputer = false;
     super.gameLoop();
-    if (this.willDrawOverlay) {
+    this.checkpoints.record(this);
+    if (!this.seeking) {
       this.overlay.update(this.physics);
     }
   }
