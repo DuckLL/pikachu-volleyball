@@ -829,16 +829,18 @@ test('P1 receives the standing spike after jumping to block at the net', (t) => 
 
 test('a canceled smash steps only when one stride can recover the contact', (t) => {
   t.mock.method(Math, 'random', () => 0.4);
+  const jumping = 1;
+  const smashing = 2;
   for (const right of [false, true]) {
     const forward = right ? -1 : 1;
     const contactX = 216 - forward * 20;
     for (const [gap, state, step, touches] of [
-      [27, 1, 0, true],
-      [32, 1, 0, true],
-      [33, 1, forward, true],
-      [38, 1, forward, true],
-      [39, 1, 0, false],
-      [38, 2, 0, false], // A smash already in progress cannot make a soft touch.
+      [27, jumping, 0, true],
+      [32, jumping, 0, true],
+      [33, jumping, forward, true],
+      [38, jumping, forward, true],
+      [39, jumping, 0, false],
+      [38, smashing, 0, false],
     ]) {
       const game = new LatestPhysics(!right, right);
       const player = right ? game.player2 : game.player1;
@@ -858,7 +860,7 @@ test('a canceled smash steps only when one stride can recover the contact', (t) 
         x: 216 + forward * 32,
         y: 163,
         yVelocity: -10,
-        state: 2,
+        state: smashing,
         isCollisionWithBallHappened: true,
       });
       Object.assign(game.ball, {

@@ -1075,7 +1075,6 @@ function mustStepToReceive(player, ball) {
     !canReachX(player, ball.x, 0) &&
     cantouchSelf(player, ball, 0) &&
     samesideloss(player, ball.expectedLandingPointX) &&
-    // Waiting spends this horizontal step while the jump continues.
     !ball.path.some(
       (point, frame) =>
         frame > 0 &&
