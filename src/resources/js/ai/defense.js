@@ -137,21 +137,18 @@ export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
           predict[3].yVelocity < 3 &&
           sameside(theOtherPlayer, predict[1].x)
         ) {
-          shortestLength = 0;
-          targetX = GROUND_HALF_WIDTH;
-          break;
-        } else {
-          if (sameside(player, predict[predict.length - 1].x)) {
-            if (predict.length < shortestLength) {
-              shortestLength = predict.length;
-              targetX = predict[predict.length - 1].x;
+          return GROUND_HALF_WIDTH;
+        }
+        if (sameside(player, predict[predict.length - 1].x)) {
+          if (predict.length < shortestLength) {
+            shortestLength = predict.length;
+            targetX = predict[predict.length - 1].x;
+            shortestDirection = direct;
+          }
+          if (predict.length === shortestLength) {
+            targetX = ((targetX + predict[predict.length - 1].x) / 2) | 0;
+            if (direct === 0 || direct === 3) {
               shortestDirection = direct;
-            }
-            if (predict.length === shortestLength) {
-              targetX = ((targetX + predict[predict.length - 1].x) / 2) | 0;
-              if (direct === 0 || direct === 3) {
-                shortestDirection = direct;
-              }
             }
           }
         }
@@ -174,9 +171,6 @@ export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
       }
     } else {
       continuousTouch = false;
-    }
-    if (shortestLength === 0) {
-      break;
     }
   }
 
