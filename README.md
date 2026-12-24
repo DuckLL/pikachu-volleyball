@@ -12,7 +12,7 @@ You can play this game on the website: https://pika.duckll.tw/
 
 ## AI versions
 
-Every released AI can be played with the current game: pick it under "AI Version" in the menu bar, or open `/en/?ai=<version>` (for example `/en/?ai=4.2`). The choice is remembered. Switching during a game asks first, since it restarts the game and clears the score and the replay record. Settings the selected AI does not read are greyed out (1.0–2.0 have none; 4.2 added anti-block and early ball; 6.0 added defense mode and delay).
+Every released AI can be played with the current game: pick it under "AI Version" on the start screen (or in "Settings / About" during a game), or open `/en/?ai=<version>` (for example `/en/?ai=4.2`). The choice is remembered. Switching during a game asks first, since it restarts the game and clears the score and the replay record. Settings the selected AI does not read are greyed out (1.0–2.0 have none; 4.2 added anti-block and early ball; 6.0 added defense mode and delay).
 
 Choose `dev` to play the current engine, or `8.0` to compare the previous strategy. The current AI plans when to jump and where to move. On the contact frame it scores the live paths again, reusing the random draws from the approach. It then chooses the shot direction and any follow-up.
 

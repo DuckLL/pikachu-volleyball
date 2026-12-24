@@ -264,6 +264,9 @@ span.check {
 .fade-in-box.about {
   justify-content: flex-start;
   height: auto;
+  min-height: var(--canvas-height);
+  padding-bottom: var(--font-size);
+  background-color: var(--background-color);
   overflow: visible;
   text-align: left;
 }
@@ -583,11 +586,31 @@ input.toggle-switch:checked + label::before {
   margin-top: 8px;
   padding: 0 1em;
 }
-#ai-version {
-  margin-right: 8px;
+#quick-settings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px 24px;
+  margin: var(--font-size) 0 calc(1.5 * var(--font-size));
 }
-#ai-level {
-  max-width: 7.5em;
+#quick-settings select {
+  min-height: 44px;
+  margin-left: 6px;
+  font-size: calc(0.8 * var(--font-size));
+}
+#close-about-btn {
+  width: calc(9 * var(--font-size));
+  height: calc(2.6 * var(--font-size));
+  margin-bottom: calc(1.5 * var(--font-size));
+}
+#about-box details {
+  width: 100%;
+  border-top: 1px solid rgba(128, 128, 128, 0.35);
+}
+#about-box summary {
+  padding: 0.6em 0;
+  cursor: pointer;
+  font-weight: bold;
 }
 /* AI settings the selected AI version does not read (see ai_version.js) */
 #capability .unsupported {
@@ -979,14 +1002,6 @@ body:has(#about-box:not(.hidden)) #touch-controls:not(.layout-active) {
 .touch-menu-open .left .dropdown-btn {
   flex: 1;
 }
-.touch-menu-open .left .relative-container:has(select) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.touch-menu-open select {
-  min-height: 44px;
-}
 .touch-menu-open .dropdown.show,
 .touch-menu-open .submenu.show {
   display: flex;
@@ -1080,16 +1095,10 @@ body:has(#about-box:not(.hidden)) #touch-controls:not(.layout-active) {
   :root.touch {
     --font-size: 14px;
   }
-  :root.touch #menu-bar .relative-container label {
-    font-size: 12px;
-  }
-  :root.touch #menu-bar select {
-    font-size: 13px;
-  }
 }
 
 /* Narrow screens (phones held upright): the menu bar's left half (game,
-   options, save replay, colour scheme, AI version, AI level) is wider than
+   options, save replay, colour scheme) can be wider than
    the screen, which made the browser lay the whole page out wider and zoom
    out. Let it wrap onto a second row instead. */
 @media only screen and (max-width: 640px) {

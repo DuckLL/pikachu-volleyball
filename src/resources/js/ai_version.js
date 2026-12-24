@@ -1,5 +1,5 @@
 /**
- * "AI 版本" select in the menu bar: play against any released AI engine with
+ * "AI 版本" select in the settings box: play against any released AI engine with
  * today's UI. Engines are extracted from the git tags by
  * scripts/extract-engines.mjs and loaded on demand.
  *
@@ -95,11 +95,9 @@ export function setUpAIVersionSelect() {
   for (const engine of AI_ENGINES) {
     const option = document.createElement('option');
     option.value = engine.id;
-    // The compact menu bar of the touch layout has no room for the date.
-    const compact = document.documentElement.classList.contains('touch');
-    option.textContent =
-      engine.date && !compact ? `${engine.id} (${engine.date})` : engine.id;
-    option.title = engine.date;
+    option.textContent = engine.date
+      ? `${engine.id} (${engine.date})`
+      : engine.id;
     select.appendChild(option);
   }
   select.addEventListener('change', () => {
