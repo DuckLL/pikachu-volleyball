@@ -532,6 +532,78 @@ test('guard a thunder follow-up before jumping for a possible flat smash', (t) =
   assert.equal(player1.y - ball.y, 31);
 });
 
+test('delay a net block to cover both standing and moving flat and down smashes', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  for (const right of [false, true]) {
+    const side = right ? 1 : -1;
+    for (const [moving, down, catchBy] of [
+      [false, true, 6],
+      [true, true, 5],
+      [false, false, 9],
+      [true, false, 9],
+    ]) {
+      const game = new LatestPhysics(!right, right);
+      const player = right ? game.player2 : game.player1;
+      const opponent = right ? game.player1 : game.player2;
+      player.x = 216 + 38 * side;
+      Object.assign(opponent, {
+        x: 216 - 38 * side,
+        y: 163,
+        yVelocity: -10,
+        state: 1,
+      });
+      Object.assign(game.ball, {
+        x: opponent.x,
+        y: 114,
+        xVelocity: 4 * side,
+        yVelocity: -5,
+        frame: 587,
+      });
+
+      for (let i = 0; i <= catchBy; i++) {
+        const hit = i === 3;
+        const keys = [{}, {}];
+        keys[Number(!right)] = {
+          xDirection: hit && !moving ? 0 : side,
+          yDirection: hit && down ? 1 : 0,
+          powerHit: Number(hit),
+        };
+        game.runEngineForNextFrame(keys);
+        if (i === 0) assert.equal(keys[Number(right)].yDirection, 0);
+        if (hit) {
+          assert.equal(game.ball.xVelocity, (moving ? 20 : 10) * side);
+          assert.equal(game.ball.yVelocity, down ? 30 : 0);
+        }
+        if (player.isCollisionWithBallHappened) break;
+      }
+      assert.equal(player.isCollisionWithBallHappened, true);
+    }
+  }
+});
+
+test('stay grounded for the wall rebound when a fast flat smash clears the block', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const game = new LatestPhysics(false, true);
+  const { player1, player2, ball } = game;
+  player2.x = 260;
+  Object.assign(player1, { x: 172, y: 118, yVelocity: 5, state: 1 });
+  Object.assign(ball, {
+    x: 209,
+    y: 110,
+    xVelocity: 1,
+    yVelocity: 6,
+    frame: 174,
+  });
+
+  const keys = [{ xDirection: 1, yDirection: 0, powerHit: 1 }, {}];
+  game.runEngineForNextFrame(keys);
+  assert.equal(keys[1].yDirection, 0);
+  assert.deepEqual([ball.xVelocity, ball.yVelocity], [20, 0]);
+  for (let i = 0; i < 16; i++) advanceAI(game);
+  assert.equal(player2.isCollisionWithBallHappened, true);
+  assert.deepEqual([ball.x, ball.y], [330, 236]);
+});
+
 test('jump on the last possible frame for a 32px block and skip a 33px miss', (t) => {
   t.mock.method(Math, 'random', () => 0.5);
   for (const right of [false, true]) {
