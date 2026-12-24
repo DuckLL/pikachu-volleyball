@@ -632,6 +632,22 @@ test('the first block step keeps all four net smashes in reach', (t) => {
   }
 });
 
+test('keep the original block step when no stride covers all four smashes', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  const game = new LatestPhysics(true, false);
+  game.player1.x = 152;
+  Object.assign(game.player2, { x: 248, y: 112, yVelocity: 0, state: 2 });
+  Object.assign(game.ball, {
+    x: 237,
+    y: 69,
+    xVelocity: 0,
+    yVelocity: 19,
+    frame: 100,
+  });
+  const [input] = advanceAI(game);
+  assert.deepEqual([input.xDirection, input.yDirection], [-1, -1]);
+});
+
 test('stay grounded for the wall rebound when a fast flat smash clears the block', (t) => {
   t.mock.method(Math, 'random', () => 0.5);
   const game = new LatestPhysics(false, true);

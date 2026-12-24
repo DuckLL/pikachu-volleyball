@@ -105,13 +105,25 @@ function urgentBlockTarget(player, opponent, contact, frame) {
       best = option;
     }
   }
-  return best.jumpStepsAtHit === stepsUntilHit ? best.targetX : null;
+  if (best.jumpStepsAtHit !== stepsUntilHit || best.targetX === null)
+    return null;
+
+  const { targetX, minX, maxX } = best;
+  const coversAll = (x) => minX <= x && x <= maxX;
+  const gap = targetX - player.x;
+  const step = Math.abs(gap) > 3 ? Math.sign(gap) : 0;
+  if (coversAll(clampPlayerX(player, player.x + 6 * step))) return targetX;
+  if (coversAll(player.x)) return player.x;
+  const towardNetX = player.x + (player.isPlayer2 ? -6 : 6);
+  return coversAll(clampPlayerX(player, towardNetX)) ? towardNetX : targetX;
 }
 
 function blockCoverage(player, shots, stepsUntilHit, jumpStepsAtHit) {
   let reachable = 0;
   let fastBlocks = 0;
   let targetX = null;
+  let minX = -Infinity;
+  let maxX = Infinity;
   for (const { shot, moving } of shots) {
     for (let i = 0; i < shot.length - 1; i++) {
       const point = shot[i];
@@ -130,10 +142,16 @@ function blockCoverage(player, shots, stepsUntilHit, jumpStepsAtHit) {
       if (moving && Math.abs(point.x - GROUND_HALF_WIDTH) <= BLOCK_RANGE)
         fastBlocks++;
       targetX ??= point.x;
+      if (jumpStepsAtHit === stepsUntilHit) {
+        const reach =
+          PLAYER_HALF_LENGTH + 6 * (moveSteps - (towardNet ? 1 : 0));
+        minX = Math.max(minX, point.x - reach);
+        maxX = Math.min(maxX, point.x + reach);
+      }
       break;
     }
   }
-  return { reachable, fastBlocks, targetX, jumpStepsAtHit };
+  return { reachable, fastBlocks, targetX, jumpStepsAtHit, minX, maxX };
 }
 
 export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
