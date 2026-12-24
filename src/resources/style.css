@@ -178,6 +178,14 @@ a:active {
   margin-left: 5px;
   margin-right: 5px;
 }
+a.btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+a.btn:is(:link, :visited, :hover, :active) {
+  color: var(--btn-color);
+}
 #game-dropdown-btn {
   margin-left: 0;
 }
@@ -565,8 +573,21 @@ input.toggle-switch:checked + label::before {
   gap: 4px 12px;
   width: 100%;
 }
+#setting label {
+  display: inline-block;
+  padding: 0.25em;
+  cursor: pointer;
+}
+#reset-ai-settings-btn {
+  width: auto;
+  margin-top: 8px;
+  padding: 0 1em;
+}
 #ai-version {
   margin-right: 8px;
+}
+#ai-level {
+  max-width: 7.5em;
 }
 /* AI settings the selected AI version does not read (see ai_version.js) */
 #capability .unsupported {

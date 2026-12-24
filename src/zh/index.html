@@ -51,6 +51,7 @@
                 <span class="check">&check; </span>暫停
               </button>
               <button type="button" id="restart-btn" class="btn">重來</button>
+              <a href="./replay/" target="_blank" class="btn">觀看重播</a>
             </div>
           </div>
           <div class="relative-container">
@@ -195,7 +196,9 @@
             </div>
           </div>
           <div class="relative-container">
-            <button type="button" id="save-replay-btn" class="btn">存檔</button>
+            <button type="button" id="save-replay-btn" class="btn" disabled>
+              儲存重播
+            </button>
           </div>
           <div class="color-scheme-toggle-switch-container">
             <input
@@ -206,23 +209,24 @@
             <label for="dark-color-scheme-checkbox-1"></label>
           </div>
           <div class="relative-container">
-            <label>AI 版本</label>
+            <label for="ai-version">AI 版本</label>
             <select id="ai-version" title="AI 版本"></select>
           </div>
           <div class="relative-container">
-            <label>AI 強度</label>
+            <label for="ai-level">AI 強度</label>
             <select id="ai-level">
-              <option value="0">0</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5</option>
-              <option value="6">6</option>
-              <option value="7">7</option>
-              <option value="8">8</option>
-              <option value="9">9</option>
-              <option value="10" selected>10</option>
+              <option value="0">0 新手</option>
+              <option value="1">1 練下前殺</option>
+              <option value="2">2 練平殺</option>
+              <option value="3">3 練上殺</option>
+              <option value="4">4 練穿越下前殺</option>
+              <option value="5">5 練下殺</option>
+              <option value="6">6 超級同步跳</option>
+              <option value="7">7 提早球</option>
+              <option value="8">8 打穩</option>
+              <option value="9">9 鏡像</option>
+              <option value="10" selected>10 無敵</option>
+              <option value="custom" hidden disabled>自訂</option>
             </select>
           </div>
         </div>
@@ -258,19 +262,26 @@
           <div id="setting">
             <h1>能力</h1>
             <div id="capability">
-              <div><input id="serve" type="checkbox" /><label>發球</label></div>
+              <div>
+                <input id="serve" type="checkbox" /><label for="serve"
+                  >發球</label
+                >
+              </div>
               <div>
                 <input id="fancy" type="checkbox" checked="checked" /><label
+                  for="fancy"
                   >花式</label
                 >
               </div>
               <div>
                 <input id="block" type="checkbox" checked="checked" /><label
+                  for="block"
                   >攔網</label
                 >
               </div>
               <div>
                 <input id="diving" type="checkbox" checked="checked" /><label
+                  for="diving"
                   >飛撲</label
                 >
               </div>
@@ -279,16 +290,20 @@
                   id="anti_block"
                   type="checkbox"
                   checked="checked"
-                /><label>抗攔網</label>
+                /><label for="anti_block">抗攔網</label>
               </div>
               <div>
-                <input id="early_ball" type="checkbox" /><label>提早球</label>
+                <input id="early_ball" type="checkbox" /><label for="early_ball"
+                  >提早球</label
+                >
               </div>
               <div>
-                <input id="jump" type="checkbox" /><label>同步跳</label>
+                <input id="jump" type="checkbox" /><label for="jump"
+                  >同步跳</label
+                >
               </div>
               <div>
-                <label>防守</label>
+                <label for="defense">防守</label>
                 <select id="defense">
                   <option value="0">置中</option>
                   <option value="1">置中鏡像</option>
@@ -298,7 +313,7 @@
                 </select>
               </div>
               <div>
-                <label>延遲</label>
+                <label for="delay">延遲</label>
                 <input
                   id="delay"
                   type="number"
@@ -316,7 +331,7 @@
                 <div>
                   <div class="serve">
                     <div>
-                      <b>一步托發球</b
+                      <label for="player1-1-step-serve"><b>一步托發球</b></label
                       ><input
                         id="player1-1-step-serve"
                         type="checkbox"
@@ -329,7 +344,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>穿網</label>
+                      <label for="player-1-skill-0-checkbox">穿網</label>
                     </div>
                     <div>
                       <input
@@ -337,7 +352,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>平殺</label>
+                      <label for="player-1-skill-1-checkbox">平殺</label>
                     </div>
                     <div>
                       <input
@@ -345,7 +360,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>頭閃</label>
+                      <label for="player-1-skill-2-checkbox">頭閃</label>
                     </div>
                     <div>
                       <input
@@ -353,7 +368,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>頭閃平殺</label>
+                      <label for="player-1-skill-3-checkbox">頭閃平殺</label>
                     </div>
                     <div>
                       <input
@@ -361,7 +376,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>彈網下殺</label>
+                      <label for="player-1-skill-4-checkbox">彈網下殺</label>
                     </div>
                     <div>
                       <input
@@ -369,7 +384,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>彈網上殺</label>
+                      <label for="player-1-skill-5-checkbox">彈網上殺</label>
                     </div>
                     <div>
                       <input
@@ -377,7 +392,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>彈網平殺</label>
+                      <label for="player-1-skill-6-checkbox">彈網平殺</label>
                     </div>
                     <div>
                       <input
@@ -385,11 +400,11 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>彈網不打</label>
+                      <label for="player-1-skill-7-checkbox">彈網不打</label>
                     </div>
                     <hr style="width: 100%" />
                     <div>
-                      <b>尾托發球</b
+                      <label for="player1-tail-serve"><b>尾托發球</b></label
                       ><input
                         id="player1-tail-serve"
                         type="checkbox"
@@ -402,7 +417,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>尾閃</label>
+                      <label for="player-1-skill-8-checkbox">尾閃</label>
                     </div>
                     <div>
                       <input
@@ -410,7 +425,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>尾閃平殺</label>
+                      <label for="player-1-skill-9-checkbox">尾閃平殺</label>
                     </div>
                   </div>
                 </div>
@@ -420,7 +435,7 @@
                 <div>
                   <div class="surve">
                     <div>
-                      <b>一步托發球</b
+                      <label for="player2-1-step-serve"><b>一步托發球</b></label
                       ><input
                         id="player2-1-step-serve"
                         type="checkbox"
@@ -433,7 +448,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>穿網</label>
+                      <label for="player-2-skill-0-checkbox">穿網</label>
                     </div>
                     <div>
                       <input
@@ -441,7 +456,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>平殺</label>
+                      <label for="player-2-skill-1-checkbox">平殺</label>
                     </div>
                     <div>
                       <input
@@ -449,7 +464,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>頭閃</label>
+                      <label for="player-2-skill-2-checkbox">頭閃</label>
                     </div>
                     <div>
                       <input
@@ -457,7 +472,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>頭閃平殺</label>
+                      <label for="player-2-skill-3-checkbox">頭閃平殺</label>
                     </div>
                     <div>
                       <input
@@ -465,7 +480,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>彈網閃</label>
+                      <label for="player-2-skill-4-checkbox">彈網閃</label>
                     </div>
                     <div>
                       <input
@@ -473,11 +488,11 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>彈網閃平殺</label>
+                      <label for="player-2-skill-5-checkbox">彈網閃平殺</label>
                     </div>
                     <hr style="width: 100%" />
                     <div>
-                      <b>尾托發球</b
+                      <label for="player2-tail-serve"><b>尾托發球</b></label
                       ><input
                         id="player2-tail-serve"
                         type="checkbox"
@@ -490,7 +505,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>尾閃</label>
+                      <label for="player-2-skill-6-checkbox">尾閃</label>
                     </div>
                     <div>
                       <input
@@ -498,12 +513,15 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>尾閃平殺</label>
+                      <label for="player-2-skill-7-checkbox">尾閃平殺</label>
                     </div>
                   </div>
                 </div>
               </div>
             </div>
+            <button type="button" id="reset-ai-settings-btn" class="btn-in-box">
+              重設 AI 設定
+            </button>
           </div>
           <hr style="width: 100%" />
           <div id="about-box-head">

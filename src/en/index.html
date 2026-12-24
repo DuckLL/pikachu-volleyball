@@ -56,6 +56,7 @@
               <button type="button" id="restart-btn" class="btn">
                 Restart
               </button>
+              <a href="./replay/" target="_blank" class="btn">Watch replay</a>
             </div>
           </div>
           <div class="relative-container">
@@ -200,7 +201,7 @@
             </div>
           </div>
           <div class="relative-container">
-            <button type="button" id="save-replay-btn" class="btn">
+            <button type="button" id="save-replay-btn" class="btn" disabled>
               Save replay
             </button>
           </div>
@@ -213,23 +214,24 @@
             <label for="dark-color-scheme-checkbox-1"></label>
           </div>
           <div class="relative-container">
-            <label>AI Version</label>
+            <label for="ai-version">AI Version</label>
             <select id="ai-version" title="AI Version"></select>
           </div>
           <div class="relative-container">
-            <label>AI Level</label>
+            <label for="ai-level">AI Level</label>
             <select id="ai-level">
-              <option value="0">0</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5</option>
-              <option value="6">6</option>
-              <option value="7">7</option>
-              <option value="8">8</option>
-              <option value="9">9</option>
-              <option value="10" selected>10</option>
+              <option value="0">0 Beginner</option>
+              <option value="1">1 Drop smashes</option>
+              <option value="2">2 Flat smashes</option>
+              <option value="3">3 Lob smashes</option>
+              <option value="4">4 Cross-net drops</option>
+              <option value="5">5 Down smashes</option>
+              <option value="6">6 Sync jumping</option>
+              <option value="7">7 Early hits</option>
+              <option value="8">8 Steady</option>
+              <option value="9">9 Mirror</option>
+              <option value="10" selected>10 Invincible</option>
+              <option value="custom" hidden disabled>Custom</option>
             </select>
           </div>
         </div>
@@ -266,20 +268,25 @@
             <h1>Capability</h1>
             <div id="capability">
               <div>
-                <input id="serve" type="checkbox" /><label>Serve</label>
+                <input id="serve" type="checkbox" /><label for="serve"
+                  >Serve</label
+                >
               </div>
               <div>
                 <input id="fancy" type="checkbox" checked="checked" /><label
+                  for="fancy"
                   >Trick</label
                 >
               </div>
               <div>
                 <input id="block" type="checkbox" checked="checked" /><label
+                  for="block"
                   >Blocking</label
                 >
               </div>
               <div>
                 <input id="diving" type="checkbox" checked="checked" /><label
+                  for="diving"
                   >Diving</label
                 >
               </div>
@@ -288,18 +295,20 @@
                   id="anti_block"
                   type="checkbox"
                   checked="checked"
-                /><label>Anti-Blocking</label>
+                /><label for="anti_block">Anti-Blocking</label>
               </div>
               <div>
-                <input id="early_ball" type="checkbox" /><label
+                <input id="early_ball" type="checkbox" /><label for="early_ball"
                   >Early Hits</label
                 >
               </div>
               <div>
-                <input id="jump" type="checkbox" /><label>Sync-Jumping</label>
+                <input id="jump" type="checkbox" /><label for="jump"
+                  >Sync-Jumping</label
+                >
               </div>
               <div>
-                <label>Defense</label>
+                <label for="defense">Defense</label>
                 <select id="defense">
                   <option value="0">Centering</option>
                   <option value="1">Mirrored Centering</option>
@@ -309,7 +318,7 @@
                 </select>
               </div>
               <div>
-                <label>Delay</label>
+                <label for="delay">Delay</label>
                 <input
                   id="delay"
                   type="number"
@@ -328,7 +337,8 @@
                 <div>
                   <div class="serve">
                     <div>
-                      <b>1 step serve</b
+                      <label for="player1-1-step-serve"
+                        ><b>1 step serve</b></label
                       ><input
                         id="player1-1-step-serve"
                         type="checkbox"
@@ -341,7 +351,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Break net</label>
+                      <label for="player-1-skill-0-checkbox">Break net</label>
                     </div>
                     <div>
                       <input
@@ -349,7 +359,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Break net(fake, flat)</label>
+                      <label for="player-1-skill-1-checkbox"
+                        >Break net(fake, flat)</label
+                      >
                     </div>
                     <div>
                       <input
@@ -357,7 +369,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Head thunder</label>
+                      <label for="player-1-skill-2-checkbox"
+                        >Head thunder</label
+                      >
                     </div>
                     <div>
                       <input
@@ -365,7 +379,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Head thunder(fake, flat)</label>
+                      <label for="player-1-skill-3-checkbox"
+                        >Head thunder(fake, flat)</label
+                      >
                     </div>
                     <div>
                       <input
@@ -373,7 +389,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Net V smash</label>
+                      <label for="player-1-skill-4-checkbox">Net V smash</label>
                     </div>
                     <div>
                       <input
@@ -381,7 +397,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Net R smash</label>
+                      <label for="player-1-skill-5-checkbox">Net R smash</label>
                     </div>
                     <div>
                       <input
@@ -389,7 +405,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Net G smash</label>
+                      <label for="player-1-skill-6-checkbox">Net G smash</label>
                     </div>
                     <div>
                       <input
@@ -397,11 +413,11 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Net dodge</label>
+                      <label for="player-1-skill-7-checkbox">Net dodge</label>
                     </div>
                     <hr style="width: 100%" />
                     <div>
-                      <b>tail serve</b
+                      <label for="player1-tail-serve"><b>tail serve</b></label
                       ><input
                         id="player1-tail-serve"
                         type="checkbox"
@@ -414,7 +430,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Tail thunder</label>
+                      <label for="player-1-skill-8-checkbox"
+                        >Tail thunder</label
+                      >
                     </div>
                     <div>
                       <input
@@ -422,7 +440,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Tail thunder(fake, flat)</label>
+                      <label for="player-1-skill-9-checkbox"
+                        >Tail thunder(fake, flat)</label
+                      >
                     </div>
                   </div>
                 </div>
@@ -432,7 +452,8 @@
                 <div>
                   <div class="surve">
                     <div>
-                      <b>1 step serve</b
+                      <label for="player2-1-step-serve"
+                        ><b>1 step serve</b></label
                       ><input
                         id="player2-1-step-serve"
                         type="checkbox"
@@ -445,7 +466,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Break net</label>
+                      <label for="player-2-skill-0-checkbox">Break net</label>
                     </div>
                     <div>
                       <input
@@ -453,7 +474,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Break net(fake, flat)</label>
+                      <label for="player-2-skill-1-checkbox"
+                        >Break net(fake, flat)</label
+                      >
                     </div>
                     <div>
                       <input
@@ -461,7 +484,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Head thunder</label>
+                      <label for="player-2-skill-2-checkbox"
+                        >Head thunder</label
+                      >
                     </div>
                     <div>
                       <input
@@ -469,7 +494,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Head thunder(fake, flat)</label>
+                      <label for="player-2-skill-3-checkbox"
+                        >Head thunder(fake, flat)</label
+                      >
                     </div>
                     <div>
                       <input
@@ -477,7 +504,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Net thunder</label>
+                      <label for="player-2-skill-4-checkbox">Net thunder</label>
                     </div>
                     <div>
                       <input
@@ -485,11 +512,13 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Net thunder(fake, flat)</label>
+                      <label for="player-2-skill-5-checkbox"
+                        >Net thunder(fake, flat)</label
+                      >
                     </div>
                     <hr style="width: 100%" />
                     <div>
-                      <b>tail serve</b
+                      <label for="player2-tail-serve"><b>tail serve</b></label
                       ><input
                         id="player2-tail-serve"
                         type="checkbox"
@@ -502,7 +531,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Tail thunder</label>
+                      <label for="player-2-skill-6-checkbox"
+                        >Tail thunder</label
+                      >
                     </div>
                     <div>
                       <input
@@ -510,12 +541,17 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>Tail thunder(fake, flat)</label>
+                      <label for="player-2-skill-7-checkbox"
+                        >Tail thunder(fake, flat)</label
+                      >
                     </div>
                   </div>
                 </div>
               </div>
             </div>
+            <button type="button" id="reset-ai-settings-btn" class="btn-in-box">
+              Reset AI settings
+            </button>
           </div>
           <hr style="width: 100%" />
           <div id="about-box-head">

@@ -17,6 +17,8 @@ class ReplaySaver {
     this.partialPublicIPs = ['', '']; // [0]: room creator's partial public IP address, [1]: room joiner's partial public IP address
     this.inputs = []; // number[], the number in the array represents player1, player2 input
     this.options = [[0, { speed: 'fast', winningScore: 15 }]]; // [frameCounter, options][];
+    /** @type {(hasMatch: boolean) => void} called when the record gets a match, or loses them */
+    this.onHasMatchChange = () => {};
     this.chats = []; // [frameCounter, playerIndex (1 or 2), chatMessage][]
   }
 
@@ -36,6 +38,7 @@ class ReplaySaver {
   recordNicknames(roomCreatorNickname, roomJoinerNickname) {
     this.nicknames[0] = roomCreatorNickname;
     this.nicknames[1] = roomJoinerNickname;
+    this.onHasMatchChange(true);
   }
 
   /**
@@ -73,6 +76,8 @@ class ReplaySaver {
     this.chats = [];
     this.frameCounter = 0;
     this.options = [[0, options]];
+    this.nicknames = ['', ''];
+    this.onHasMatchChange(false);
   }
 
   /**

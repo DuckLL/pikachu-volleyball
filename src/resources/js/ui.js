@@ -4,6 +4,8 @@
 'use strict';
 
 import { replaySaver } from './replay/replay_saver.js';
+import { confirmRestart } from './confirm_restart.js';
+import { localStorageWrapper } from './utils/local_storage_wrapper.js';
 
 /** @typedef {import('./pikavolley.js').PikachuVolleyball} PikachuVolleyball */
 /** @typedef {import('pixi.js-legacy').Ticker} Ticker */
@@ -351,6 +353,9 @@ function setUpBtns(pikaVolley, ticker, applyAndSaveOptions) {
 
   const restartBtn = document.getElementById('restart-btn');
   restartBtn.addEventListener('click', () => {
+    if (pikaVolley.isInGame && !confirmRestart('restart')) {
+      return;
+    }
     if (pauseBtn.classList.contains('selected')) {
       pauseBtn.classList.remove('selected');
       pauseResumeManager.resume(pikaVolley, PauseReason.pauseBtn);
@@ -733,6 +738,94 @@ function hideSubmenus() {
   }
 }
 
+const AI_SETTINGS_KEY = 'pv-offline-aiSettings';
+
+/** @return {object} the AI settings now in effect, as stored */
+const currentAISettings = () => ({
+  capability: { ...capability },
+  defense,
+  delay,
+  serves1: [...SkillTypeForPlayer1Available],
+  serves2: [...SkillTypeForPlayer2Available],
+});
+
+const DEFAULT_AI_SETTINGS = currentAISettings();
+
+/**
+ * @return {typeof DEFAULT_AI_SETTINGS} the stored settings; the default for
+ * any that is missing or not valid
+ */
+function loadAISettings() {
+  let saved;
+  try {
+    saved = JSON.parse(localStorageWrapper.get(AI_SETTINGS_KEY)) || {};
+  } catch {
+    saved = {};
+  }
+  const settings = { ...DEFAULT_AI_SETTINGS };
+  settings.capability = Object.fromEntries(
+    Object.entries(DEFAULT_AI_SETTINGS.capability).map(([key, value]) => {
+      const savedValue = saved.capability?.[key];
+      return [key, typeof savedValue === 'boolean' ? savedValue : value];
+    })
+  );
+  for (const [key, max] of Object.entries({ defense: 4, delay: 30 })) {
+    if (Number.isInteger(saved[key]) && saved[key] >= 0 && saved[key] <= max) {
+      settings[key] = saved[key];
+    }
+  }
+  for (const key of ['serves1', 'serves2']) {
+    if (
+      Array.isArray(saved[key]) &&
+      saved[key].length === settings[key].length &&
+      saved[key].every((x) => typeof x === 'boolean') &&
+      saved[key].includes(true)
+    ) {
+      settings[key] = saved[key];
+    }
+  }
+  return settings;
+}
+
+function saveAISettings() {
+  localStorageWrapper.set(AI_SETTINGS_KEY, JSON.stringify(currentAISettings()));
+}
+
+/**
+ * Put the settings into effect and show them in the controls.
+ * @param {typeof DEFAULT_AI_SETTINGS} settings
+ */
+function applyAISettings(settings) {
+  const setControl = (id, property, value) => {
+    document.getElementById(id)[property] = value;
+  };
+  for (const [key, on] of Object.entries(settings.capability)) {
+    capability[key] = on;
+    setControl(key, 'checked', on);
+  }
+  defense = settings.defense;
+  delay = settings.delay;
+  setControl('defense', 'value', defense);
+  setControl('delay', 'value', delay);
+  [SkillTypeForPlayer1Available, SkillTypeForPlayer2Available].forEach(
+    (available, player) => {
+      settings[`serves${player + 1}`].forEach((on, i) => {
+        available[i] = on;
+        setControl(`player-${player + 1}-skill-${i}-checkbox`, 'checked', on);
+      });
+    }
+  );
+  showAILevel();
+}
+
+/** Show the level whose settings are in effect, or "custom" if none is. */
+function showAILevel() {
+  const now = [...Object.values(capability), delay, defense];
+  const i = level.findIndex((l) => l.every((value, j) => value === now[j]));
+  // @ts-ignore
+  document.getElementById('ai-level').value = i < 0 ? 'custom' : i;
+}
+
 /**
  * Wire up the AI settings in the about box (capability, defense, delay, AI
  * level, serve skills) and the save-replay button. Runs as soon as this module
@@ -763,9 +856,10 @@ function setUpAISettingsUI() {
 
   const h_delay = document.getElementById('delay');
   h_delay.addEventListener('change', () => {
-    // console.log(key);
     // @ts-ignore
-    delay = h_delay.value;
+    delay = Math.min(Math.max(parseInt(h_delay.value) || 0, 0), 30);
+    // @ts-ignore
+    h_delay.value = delay;
   });
 
   // ai level
@@ -781,6 +875,8 @@ function setUpAISettingsUI() {
   ];
   const h_ai_level = document.getElementById('ai-level');
   h_ai_level.addEventListener('change', () => {
+    // Hand the keyboard back to the game
+    h_ai_level.blur();
     // @ts-ignore
     const now_level = level[parseInt(h_ai_level.value)];
     for (let i = 0; i < o_capability.length; i++) {
@@ -795,6 +891,7 @@ function setUpAISettingsUI() {
     // @ts-ignore
     h_defense.value = now_level[8];
     h_defense.dispatchEvent(new Event('change'));
+    saveAISettings();
   });
 
   // surve
@@ -1197,7 +1294,25 @@ function setUpAISettingsUI() {
     }
   });
 
+  // Every control above has updated the settings by the time its change event
+  // bubbles up to here.
+  document.getElementById('setting').addEventListener('change', () => {
+    showAILevel();
+    saveAISettings();
+  });
+  document
+    .getElementById('reset-ai-settings-btn')
+    .addEventListener('click', () => {
+      applyAISettings(DEFAULT_AI_SETTINGS);
+      saveAISettings();
+    });
+  applyAISettings(loadAISettings());
+
   const saveReplayBtn = document.getElementById('save-replay-btn');
+  replaySaver.onHasMatchChange = (hasMatch) => {
+    // @ts-ignore
+    saveReplayBtn.disabled = !hasMatch;
+  };
   saveReplayBtn.addEventListener('click', () => {
     replaySaver.saveAsFile();
   });

@@ -53,6 +53,7 @@
               <button type="button" id="restart-btn" class="btn">
                 다시시작
               </button>
+              <a href="./replay/" target="_blank" class="btn">리플레이 보기</a>
             </div>
           </div>
           <div class="relative-container">
@@ -197,7 +198,7 @@
             </div>
           </div>
           <div class="relative-container">
-            <button type="button" id="save-replay-btn" class="btn">
+            <button type="button" id="save-replay-btn" class="btn" disabled>
               리플레이 <span class="no-wrap">저장</span>
             </button>
           </div>
@@ -210,23 +211,24 @@
             <label for="dark-color-scheme-checkbox-1"></label>
           </div>
           <div class="relative-container">
-            <label>AI 버전</label>
+            <label for="ai-version">AI 버전</label>
             <select id="ai-version" title="AI 버전"></select>
           </div>
           <div class="relative-container">
-            <label>AI Level</label>
+            <label for="ai-level">AI Level</label>
             <select id="ai-level">
-              <option value="0">0</option>
-              <option value="1">1</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5">5</option>
-              <option value="6">6</option>
-              <option value="7">7</option>
-              <option value="8">8</option>
-              <option value="9">9</option>
-              <option value="10" selected>10</option>
+              <option value="0">0 초보</option>
+              <option value="1">1 앞 내려찍기 연습</option>
+              <option value="2">2 플랫 연습</option>
+              <option value="3">3 올려치기 연습</option>
+              <option value="4">4 네트 넘기기 연습</option>
+              <option value="5">5 내려찍기 연습</option>
+              <option value="6">6 동기화 점프</option>
+              <option value="7">7 빠른 공</option>
+              <option value="8">8 안정</option>
+              <option value="9">9 미러</option>
+              <option value="10" selected>10 무적</option>
+              <option value="custom" hidden disabled>사용자 설정</option>
             </select>
           </div>
         </div>
@@ -260,19 +262,26 @@
           <div id="setting">
             <h1>기능</h1>
             <div id="capability">
-              <div><input id="serve" type="checkbox" /><label>서브</label></div>
+              <div>
+                <input id="serve" type="checkbox" /><label for="serve"
+                  >서브</label
+                >
+              </div>
               <div>
                 <input id="fancy" type="checkbox" checked="checked" /><label
+                  for="fancy"
                   >트릭샷</label
                 >
               </div>
               <div>
                 <input id="block" type="checkbox" checked="checked" /><label
+                  for="block"
                   >블로킹</label
                 >
               </div>
               <div>
                 <input id="diving" type="checkbox" checked="checked" /><label
+                  for="diving"
                   >다이빙</label
                 >
               </div>
@@ -281,18 +290,20 @@
                   id="anti_block"
                   type="checkbox"
                   checked="checked"
-                /><label>안티 블로킹</label>
+                /><label for="anti_block">안티 블로킹</label>
               </div>
               <div>
-                <input id="early_ball" type="checkbox" /><label
+                <input id="early_ball" type="checkbox" /><label for="early_ball"
                   >조기 타격</label
                 >
               </div>
               <div>
-                <input id="jump" type="checkbox" /><label>동기화 점프</label>
+                <input id="jump" type="checkbox" /><label for="jump"
+                  >동기화 점프</label
+                >
               </div>
               <div>
-                <label>방어 모드</label>
+                <label for="defense">방어 모드</label>
                 <select id="defense">
                   <option value="0">중앙 위치</option>
                   <option value="1">중앙 미러링</option>
@@ -302,7 +313,7 @@
                 </select>
               </div>
               <div>
-                <label>딜레이</label>
+                <label for="delay">딜레이</label>
                 <input
                   id="delay"
                   type="number"
@@ -320,7 +331,7 @@
                 <div>
                   <div class="serve">
                     <div>
-                      <b>1단계 서브</b
+                      <label for="player1-1-step-serve"><b>1단계 서브</b></label
                       ><input
                         id="player1-1-step-serve"
                         type="checkbox"
@@ -333,7 +344,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>브레이크 네트</label>
+                      <label for="player-1-skill-0-checkbox"
+                        >브레이크 네트</label
+                      >
                     </div>
                     <div>
                       <input
@@ -341,7 +354,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>브레이크 네트(페이크, 플랫)</label>
+                      <label for="player-1-skill-1-checkbox"
+                        >브레이크 네트(페이크, 플랫)</label
+                      >
                     </div>
                     <div>
                       <input
@@ -349,7 +364,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>헤드 썬더</label>
+                      <label for="player-1-skill-2-checkbox">헤드 썬더</label>
                     </div>
                     <div>
                       <input
@@ -357,7 +372,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>헤드 썬더(페이크, 플랫)</label>
+                      <label for="player-1-skill-3-checkbox"
+                        >헤드 썬더(페이크, 플랫)</label
+                      >
                     </div>
                     <div>
                       <input
@@ -365,7 +382,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>네트 V 스매시</label>
+                      <label for="player-1-skill-4-checkbox"
+                        >네트 V 스매시</label
+                      >
                     </div>
                     <div>
                       <input
@@ -373,7 +392,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>네트 R 스매시</label>
+                      <label for="player-1-skill-5-checkbox"
+                        >네트 R 스매시</label
+                      >
                     </div>
                     <div>
                       <input
@@ -381,7 +402,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>네트 G 스매시</label>
+                      <label for="player-1-skill-6-checkbox"
+                        >네트 G 스매시</label
+                      >
                     </div>
                     <div>
                       <input
@@ -389,11 +412,11 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>네트 회피</label>
+                      <label for="player-1-skill-7-checkbox">네트 회피</label>
                     </div>
                     <hr style="width: 100%" />
                     <div>
-                      <b>꼬리 서브</b
+                      <label for="player1-tail-serve"><b>꼬리 서브</b></label
                       ><input
                         id="player1-tail-serve"
                         type="checkbox"
@@ -406,7 +429,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>꼬리 썬더</label>
+                      <label for="player-1-skill-8-checkbox">꼬리 썬더</label>
                     </div>
                     <div>
                       <input
@@ -414,7 +437,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>꼬리 썬더(페이크, 플랫)</label>
+                      <label for="player-1-skill-9-checkbox"
+                        >꼬리 썬더(페이크, 플랫)</label
+                      >
                     </div>
                   </div>
                 </div>
@@ -424,7 +449,7 @@
                 <div>
                   <div class="serve">
                     <div>
-                      <b>1단계 서브</b
+                      <label for="player2-1-step-serve"><b>1단계 서브</b></label
                       ><input
                         id="player2-1-step-serve"
                         type="checkbox"
@@ -437,7 +462,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>브레이크 네트</label>
+                      <label for="player-2-skill-0-checkbox"
+                        >브레이크 네트</label
+                      >
                     </div>
                     <div>
                       <input
@@ -445,7 +472,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>브레이크 네트(페이크, 플랫)</label>
+                      <label for="player-2-skill-1-checkbox"
+                        >브레이크 네트(페이크, 플랫)</label
+                      >
                     </div>
                     <div>
                       <input
@@ -453,7 +482,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>헤드 썬더</label>
+                      <label for="player-2-skill-2-checkbox">헤드 썬더</label>
                     </div>
                     <div>
                       <input
@@ -461,7 +490,9 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>헤드 썬더(페이크, 플랫)</label>
+                      <label for="player-2-skill-3-checkbox"
+                        >헤드 썬더(페이크, 플랫)</label
+                      >
                     </div>
                     <div>
                       <input
@@ -469,7 +500,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>네트 썬더</label>
+                      <label for="player-2-skill-4-checkbox">네트 썬더</label>
                     </div>
                     <div>
                       <input
@@ -477,11 +508,13 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>네트 썬더(페이크, 플랫)</label>
+                      <label for="player-2-skill-5-checkbox"
+                        >네트 썬더(페이크, 플랫)</label
+                      >
                     </div>
                     <hr style="width: 100%" />
                     <div>
-                      <b>꼬리 서브</b
+                      <label for="player2-tail-serve"><b>꼬리 서브</b></label
                       ><input
                         id="player2-tail-serve"
                         type="checkbox"
@@ -494,7 +527,7 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>꼬리 썬더</label>
+                      <label for="player-2-skill-6-checkbox">꼬리 썬더</label>
                     </div>
                     <div>
                       <input
@@ -502,12 +535,17 @@
                         type="checkbox"
                         checked="checked"
                       />
-                      <label>꼬리 썬더(페이크, 플랫)</label>
+                      <label for="player-2-skill-7-checkbox"
+                        >꼬리 썬더(페이크, 플랫)</label
+                      >
                     </div>
                   </div>
                 </div>
               </div>
             </div>
+            <button type="button" id="reset-ai-settings-btn" class="btn-in-box">
+              AI 설정 초기화
+            </button>
           </div>
           <hr style="width: 100%" />
           <div id="about-box-head">
