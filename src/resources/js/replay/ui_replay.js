@@ -187,10 +187,13 @@ export function setUpUI() {
     unselectSpeedBtns();
   });
 
-  const noticeBoxEndOfReplayOKBtn = document.getElementById(
-    'notice-end-of-replay-ok-btn'
-  );
-  noticeBoxEndOfReplayOKBtn.addEventListener('click', () => {
+  document.getElementById('play-again-btn').addEventListener('click', () => {
+    replayPlayer.seekFrame(0);
+    replayPlayer.ticker.start();
+    pausedByBtn = false;
+    adjustPlayPauseBtnIcon();
+  });
+  document.getElementById('open-another-btn').addEventListener('click', () => {
     location.reload();
   });
 

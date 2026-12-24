@@ -361,3 +361,14 @@ div.show-checkboxes-container {
   width: calc(var(--btn-width) / 2);
   font-size: calc(var(--font-size) / 1.2);
 }
+
+#notice-end-of-replay {
+  justify-content: center;
+  gap: var(--font-size);
+}
+
+#notice-end-of-replay .btn-in-box {
+  width: auto;
+  margin: 0;
+  padding: 0 1em;
+}
