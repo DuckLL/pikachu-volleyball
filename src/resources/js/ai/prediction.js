@@ -39,7 +39,7 @@ function groundCrossing(player) {
   return halfStep + Math.sqrt(halfStep * halfStep + 2 * height);
 }
 
-function stepsUntilJump(player) {
+export function stepsUntilJump(player) {
   if (player.state === 3) {
     // A dive enters recovery only after it overshoots the ground.
     return Math.floor(groundCrossing(player)) + 1 + DIVE_RECOVERY_STEPS;

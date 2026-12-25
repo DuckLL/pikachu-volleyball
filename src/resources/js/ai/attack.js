@@ -1,4 +1,9 @@
-import { planTouch, viableSetFinish, acceptOptionalAttack } from './setup.js';
+import {
+  planTouch,
+  viableSetFinish,
+  acceptOptionalAttack,
+  canPlayEarlyFlat,
+} from './setup.js';
 import { findRoute, walkingRetouchFrame } from './route.js';
 import { predictSmash, predictTouch } from './trajectory.js';
 import { true_rand } from '../rand.js';
@@ -601,7 +606,7 @@ function planUpcomingSingleHit(
 // A route saves only movement. Pick the next shot from the live forecast.
 export function finishRoute(player, ball, opponent, userInput, takeOff) {
   const { attack } = player;
-  const { groundSetup, setStep } = attack.route;
+  const { groundSetup, setStep, jumpSet, earlyFlat } = attack.route;
   attack.route = null;
   attack.secondJump = false;
   if (setStep !== undefined) {
@@ -613,8 +618,13 @@ export function finishRoute(player, ball, opponent, userInput, takeOff) {
   }
   const contact = ball.path[0];
   if (groundSetup) {
-    attack.direction =
-      chooseSetFinish(player, opponent, contact)?.direction ?? null;
+    // Recheck the defender before using a planned early flat. Down has priority.
+    const early = jumpSet && player.yVelocity < -3;
+    const shot = early
+      ? bestSetShot(player, opponent, contact, 4) ??
+        (earlyFlat && bestSetShot(player, opponent, contact, 2, { earlyFlat }))
+      : chooseSetFinish(player, opponent, contact);
+    attack.direction = shot?.direction ?? null;
     if (attack.direction === null) {
       userInput.xDirection = requiredHitStep(player, ball.x);
       return;
@@ -721,6 +731,8 @@ export function executeAttack(player, ball, theOtherPlayer, userInput) {
       player.attack.fancy = false;
     }
     applyAttackDirection(player, ball, theOtherPlayer, userInput, plannedHit);
+    if (attack.framesUntilSecondHit <= 0 && !attack.juke)
+      avoidLowCounter(player, ball, theOtherPlayer, userInput);
     if (
       player.isPlayer2 &&
       capability.anti_block &&
@@ -778,7 +790,7 @@ function avoidLowCounter(player, ball, opponent, input) {
         point.y <= LOW_COUNTER_MAX_Y &&
         cantouchOtherPlayer(opponent, point, index + 1)
     );
-  if (!lowTouch) return;
+  if (!lowTouch || !canReturnSmash(opponent, down)) return;
 
   // Keep the contact step. A normal touch can also send the ball safely over.
   const options = [
@@ -904,19 +916,22 @@ function bestSetShot(
   opponent,
   contact,
   firstDirection,
-  coverPositions
+  { coverPositions, earlyFlat } = {}
 ) {
   let best = null;
   for (const direction of [firstDirection, firstDirection + 1]) {
     if (!canHitX(player, contact.x, 0, direction)) continue;
     const trajectory = contact.predict[direction];
     const coverX = coverPositions?.[direction % 2];
-    if (!viableSetFinish(player, opponent, trajectory, 0, coverX)) continue;
-    if (
-      firstDirection === 2 &&
-      capability.anti_block &&
-      inAntiBlockZone(opponent) &&
-      canCounterBeforeDescent(opponent, trajectory, player.yVelocity)
+    if (earlyFlat) {
+      if (!canPlayEarlyFlat(player, opponent, contact, trajectory, direction))
+        continue;
+    } else if (
+      !viableSetFinish(player, opponent, trajectory, 0, { coverX }) ||
+      (firstDirection === 2 &&
+        capability.anti_block &&
+        inAntiBlockZone(opponent) &&
+        canCounterBeforeDescent(opponent, trajectory, player.yVelocity))
     )
       continue;
     const winner = !canReturnSmash(opponent, trajectory);
@@ -940,10 +955,10 @@ function bestSetShot(
 }
 
 function chooseSetFinish(player, opponent, contact, coverPositions) {
-  const down = bestSetShot(player, opponent, contact, 4, coverPositions);
+  const down = bestSetShot(player, opponent, contact, 4, { coverPositions });
   const flat =
     Math.abs(contact.x - GROUND_HALF_WIDTH) <= 120
-      ? bestSetShot(player, opponent, contact, 2, coverPositions)
+      ? bestSetShot(player, opponent, contact, 2, { coverPositions })
       : null;
   if (!flat) return down;
   if (!down) return flat;

@@ -14,6 +14,7 @@ import {
   playerYpredictNow,
   sameside,
   samesideloss,
+  stepsUntilJump,
 } from './prediction.js';
 import { predictSmash } from './trajectory.js';
 
@@ -128,6 +129,84 @@ function search(player, startX, heights, jumpIn, path, limit, options) {
   return null;
 }
 
+// A down smash needs a free vertical input. P1 has already moved when
+// P2 decides, so a current-frame P1 strike also needs an active smash.
+export function canPlayThunder(player, path, frame, direction) {
+  const shot = path[frame].predict[direction];
+  const pending = player.isPlayer2 ? 1 : 0;
+  const moves = frame + pending;
+  if (player.state >= 3 || (!moves && player.state !== 2)) return false;
+
+  // Only a rebound still on the attacking side can be hit again.
+  const finishes = [];
+  for (let t = 2; t < shot.length; t++) {
+    const point = shot[t - 1];
+    if (!sameside(player, point.x)) break;
+    if (point.yVelocity >= 0 || point.y > NET_PILLAR_TOP_TOP_Y_COORD) continue;
+    for (const down of [5, 4]) {
+      const follow = predictSmash(point, down);
+      if (
+        samesideloss(player, follow[follow.length - 1].x) ||
+        follow.some((p) => p.yVelocity < 0)
+      )
+        continue;
+      finishes.push({ t, standingOnly: down === 4 });
+      break;
+    }
+  }
+  if (!finishes.length) return false;
+
+  const ready = stepsUntilJump(player);
+  // Keep the current jump, or try legal takeoff times after landing.
+  const lastTakeoff = moves < ready ? ready + 1 : moves - 1;
+  for (let jump = ready + 1; jump <= lastTakeoff; jump++) {
+    const height = (step) =>
+      step < ready
+        ? playerYpredictNow(player, step - 1)
+        : heightFromGround(Math.max(0, step - jump + 1));
+    if (!within(height(moves), path[frame].y)) continue;
+    const xs = strikePositions(player, path, frame, direction, height);
+    if (!xs.size) continue;
+    const heights = Array.from(
+      { length: finishes[finishes.length - 1].t + 1 },
+      (_, i) => height(moves + i)
+    );
+    for (const { t, standingOnly } of finishes) {
+      const options = { frame: t, setupFinish: { standingOnly } };
+      for (const x of xs) {
+        if (search(player, x, heights, null, shot, t, options)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Negative positions are still touching the preceding ball. A fresh
+// contact before the planned strike would already change the trajectory.
+function strikePositions(player, path, frame, direction, height) {
+  let positions = new Set([
+    player.isCollisionWithBallHappened ? -player.x : player.x,
+  ]);
+  for (let i = 0; i <= frame && positions.size; i++) {
+    const point = path[i];
+    const age = i + (player.isPlayer2 ? 1 : 0);
+    let options = steps;
+    if (!age) options = [0];
+    else if (i === frame) options = direction === 4 ? [0] : [-1, 1];
+    const next = new Set();
+    for (const previous of positions) {
+      for (const move of options) {
+        const x = clampPlayerX(player, Math.abs(previous) + 6 * move);
+        const touching = within(x, point.x) && within(height(age), point.y);
+        if ((touching && previous > 0) !== (i === frame)) continue;
+        next.add(touching && i < frame ? -x : x);
+      }
+    }
+    positions = next;
+  }
+  return positions;
+}
+
 // trajectory[0] is the first ball movement after the live touch.
 export function findRoute(
   player,
@@ -169,7 +248,11 @@ export function findRoute(
 
   const { setupFinish } = options;
   const flights = [];
-  if (options.kind !== 'jump' && !setupFinish)
+  // A takeoff set is already on its jump arc at the first touch.
+  if (
+    options.kind === 'horizontal' ||
+    (options.kind !== 'jump' && !setupFinish)
+  )
     flights.push({ heights: original, jumpIn: null });
   if (options.kind !== 'horizontal') {
     for (

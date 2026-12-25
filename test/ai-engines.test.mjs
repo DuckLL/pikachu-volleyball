@@ -653,6 +653,93 @@ test('guard a thunder follow-up before jumping for a possible flat smash', (t) =
   assert.equal(player1.y - ball.y, 31);
 });
 
+test('P1 guards the net even when a thunder follow-up is out of reach', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  for (const [y, yVelocity] of [
+    [136, 8],
+    [144, 9],
+  ]) {
+    const game = new LatestPhysics(true, false);
+    game.player1.x = 172;
+    Object.assign(game.player2, { x: 254, y, yVelocity, state: 1 });
+    Object.assign(game.ball, {
+      x: 250,
+      y: 130,
+      xVelocity: -4,
+      yVelocity: -8,
+      frame: 100,
+    });
+    const step = (xDirection, down = 0) => {
+      const inputs = [{}, { xDirection, yDirection: down, powerHit: down }];
+      game.runEngineForNextFrame(inputs);
+      return inputs[0];
+    };
+    const defense = step(0, 1);
+    assert.equal(game.player2.isCollisionWithBallHappened, true);
+    step(-1);
+    step(-1);
+    step(0, 1);
+    // At y=174 the attacker never released. At y=186 the gap is 35.
+    assert.deepEqual(
+      [game.ball.x, game.ball.y, game.ball.yVelocity],
+      [216, 151, -31]
+    );
+    assert.equal(defense.xDirection, 1);
+    assert.equal(defense.yDirection, 0);
+  }
+});
+
+test('P2 only guards a thunder rebound when P1 can finish the second smash', (t) => {
+  t.mock.method(Math, 'random', () => 0.5);
+  for (const [y, yVelocity, guard] of [
+    [136, 8, false],
+    [144, 9, false],
+    [163, -10, true],
+  ]) {
+    const game = new LatestPhysics(false, true);
+    Object.assign(game.player1, { x: 178, y, yVelocity, state: 1 });
+    game.player2.x = 260;
+    Object.assign(game.ball, {
+      x: 180,
+      y: 130,
+      xVelocity: 4,
+      yVelocity: -8,
+      frame: 100,
+    });
+    const [, defense] = advanceAI(game, { yDirection: 1, powerHit: 1 });
+    assert.equal(game.player1.isCollisionWithBallHappened, true);
+    assert.equal(defense.xDirection, guard ? -1 : 1);
+    assert.equal(defense.yDirection, guard ? 0 : -1);
+  }
+});
+
+test('thunder requires a legal first smash and a second smash landing across the net', async () => {
+  const { canPlayThunder } = await load('ai/route.js');
+  const { calculateExpectedLandingPointXFor } = await load('ai/trajectory.js');
+  const { player1, player2, ball } = new LatestPhysics(false, false);
+  function threat(player, x) {
+    Object.assign(ball, {
+      x,
+      y: 122,
+      xVelocity: player.isPlayer2 ? -4 : 4,
+      yVelocity: -7,
+    });
+    calculateExpectedLandingPointXFor(ball);
+    return canPlayThunder(player, ball.path, 0, 4);
+  }
+  // P1 has already moved. A rebound at x=216 sends the smash back at P1.
+  Object.assign(player1, { x: 178, y: 153, yVelocity: -9, state: 1 });
+  assert.equal(threat(player1, 184), false);
+  player1.state = 2;
+  assert.equal(threat(player1, 184), true);
+  assert.equal(threat(player1, 186), false);
+  // P2 still has an input, but a standing smash cannot take a six-pixel step.
+  Object.assign(player2, { x: 254, y: 163, yVelocity: -10, state: 1 });
+  assert.equal(threat(player2, 246), true);
+  player2.x = 280;
+  assert.equal(threat(player2, 246), false);
+});
+
 test('delay a net block to cover both standing and moving flat and down smashes', (t) => {
   t.mock.method(Math, 'random', () => 0.5);
   for (const right of [false, true]) {
@@ -919,7 +1006,8 @@ test('jump to counter a deep smash and wait until contact to choose the shot', (
         isPowerHit: true,
       });
 
-      const contact = right ? 8 : 7;
+      // Direct pursuit lets P2 reach the same flat one frame earlier.
+      const contact = right && !fancy ? 8 : 7;
       for (let i = 0; i < contact; i++) {
         const input = advanceAI(game)[Number(right)];
         assert.equal(input.powerHit, 0);
@@ -2095,6 +2183,33 @@ test('jump on the landing frame when even a running dive falls short', (t) => {
   assert.equal(player2.isCollisionWithBallHappened, true);
 });
 
+test('wait until the last possible dive even if the ball has not passed yet', (t) => {
+  t.mock.method(Math, 'random', () => 0.1);
+  const game = new LatestPhysics(false, true);
+  const { player1, player2, ball } = game;
+  Object.assign(player1, { x: 178, y: 109, yVelocity: -1, state: 1 });
+  Object.assign(player2, { x: 266, cooldown: 2 });
+  Object.assign(ball, {
+    x: 230,
+    y: 118,
+    xVelocity: 20,
+    yVelocity: 5,
+    isPowerHit: true,
+    frame: 100,
+  });
+
+  assert.equal(advanceAI(game)[1].powerHit, 0);
+  assert.equal(player2.x, 272);
+  const [, dive] = advanceAI(game);
+  assert.equal(ball.x, 270);
+  assert.equal(dive.powerHit, 1);
+  assert.equal(player2.state, 3);
+
+  for (let i = 0; i < 10; i++) advanceAI(game);
+  assert.equal(ball.x - player2.x, 32);
+  assert.equal(player2.isCollisionWithBallHappened, true);
+});
+
 test('dive again in time to reach a rebound from the back wall', (t) => {
   t.mock.method(Math, 'random', () => 0.25);
   const game = new LatestPhysics(false, true);
@@ -2282,9 +2397,16 @@ function earlyP2Down({ x, y, playerY, speed, direction, opponentX = 178 }) {
   return game;
 }
 
-test('P2 keeps an early moving down smash outside a planned route', (t) => {
-  t.mock.method(Math, 'random', () => 0.25);
+test('P2 can avoid a low counter outside a planned route or keep the early down smash', (t) => {
+  let roll = 0.79;
+  t.mock.method(Math, 'random', () => roll);
   const setup = { x: 216, y: 170, playerY: 213, speed: -14, direction: 5 };
+  const safe = earlyP2Down(setup);
+  const [, input] = advanceAI(safe);
+  assert.deepEqual([input.xDirection, input.powerHit], [-1, 0]);
+  assert.equal(safe.ball.yVelocity, -15);
+
+  roll = 0.81;
   const down = earlyP2Down(setup);
   advanceAI(down);
   assert.deepEqual([down.ball.xVelocity, down.ball.yVelocity], [-20, 30]);
@@ -2293,6 +2415,21 @@ test('P2 keeps an early moving down smash outside a planned route', (t) => {
     [down.ball.x, down.ball.y, down.ball.yVelocity],
     [196, 200, -62]
   );
+});
+
+test('P2 keeps the early down smash when anti-block is off', (t) => {
+  t.mock.method(Math, 'random', () => 0.25);
+  t.after(() => configure(DEFAULT_CAPS, 0, 4));
+  configure({ ...DEFAULT_CAPS, anti_block: false }, 0, 4);
+  const game = earlyP2Down({
+    x: 216,
+    y: 170,
+    playerY: 213,
+    speed: -14,
+    direction: 5,
+  });
+  advanceAI(game);
+  assert.deepEqual([game.ball.xVelocity, game.ball.yVelocity], [-20, 30]);
 });
 
 test('P2 checks the low counter at the end of a movement route', (t) => {
@@ -2323,11 +2460,11 @@ test('P2 checks the low counter at the end of a movement route', (t) => {
   }
 });
 
-test('P2 keeps standing and moving down smashes outside a planned route', (t) => {
+test('P2 redirects risky early down smashes but keeps winners and later hits', (t) => {
   t.mock.method(Math, 'random', () => 0.25);
   const standing = { x: 228, y: 133, playerY: 174, speed: -10, direction: 4 };
   for (const [setup, xDirection, yVelocity] of [
-    [standing, 0, 30],
+    [standing, 0, -30],
     [{ ...standing, opponentX: 100 }, 0, 30],
     [{ ...standing, speed: -9 }, 0, 30],
     [{ ...standing, x: 244, y: 132, speed: -11, direction: 5 }, -1, 30],
@@ -2831,4 +2968,261 @@ test('P1 keeps a deep flat within diving range without conceding the moving spik
     assert.equal(player1.isCollisionWithBallHappened, true);
     if (!down) assert.equal(player1.state, 3);
   }
+});
+
+// Seed 912020, point 15. The incoming flat is still above standing reach.
+function jumpSetReception() {
+  const game = new LatestPhysics(false, true);
+  Object.assign(game.player1, { x: 172, y: 114, yVelocity: -3, state: 2 });
+  Object.assign(game.player2, { x: 308, cooldown: 8 });
+  Object.assign(game.ball, {
+    x: 278,
+    y: 189,
+    xVelocity: 20,
+    yVelocity: 8,
+    isPowerHit: true,
+    frame: 2700,
+  });
+  return game;
+}
+
+test('jump set receives on takeoff, separates and finishes down while rising', (t) => {
+  t.mock.method(Math, 'random', () => 0.1);
+  const game = jumpSetReception();
+  const { player2, ball } = game;
+  const input = advanceAI(game)[1];
+  assert.equal(input.yDirection, -1);
+  assert.equal(input.powerHit, 0);
+  assert.equal(player2.isCollisionWithBallHappened, true);
+  assert.equal(player2.attack.direction, null);
+  const frames = player2.attack.route.frame;
+  let separated = false;
+  for (let i = 1; i < frames; i++) {
+    advanceAI(game);
+    if (!player2.isCollisionWithBallHappened) separated = true;
+    else assert.equal(separated, false);
+  }
+  assert.ok(separated);
+  const finish = advanceAI(game)[1];
+  assert.ok(player2.yVelocity < 0);
+  assert.equal(finish.yDirection, 1);
+  assert.equal(ball.isPowerHit, true);
+  assert.ok(ball.yVelocity > 0);
+});
+
+test('jump set stays grounded when the net defender covers the down smash', (t) => {
+  t.mock.method(Math, 'random', () => 0.1);
+  const game = jumpSetReception();
+  Object.assign(game.player1, { x: 184, y: 244, yVelocity: 0, state: 0 });
+  const input = advanceAI(game)[1];
+  assert.equal(input.yDirection, 0);
+  assert.equal(game.player2.isCollisionWithBallHappened, false);
+});
+
+test('jump set rechecks a new blocker instead of forcing an early flat', (t) => {
+  t.mock.method(Math, 'random', () => 0.1);
+  const game = jumpSetReception();
+  advanceAI(game);
+  const frames = game.player2.attack.route.frame;
+  for (let i = 1; i < frames; i++) advanceAI(game);
+  Object.assign(game.player1, { x: 184, y: 244, state: 0, yVelocity: 0 });
+  const input = advanceAI(game)[1];
+  assert.equal(game.player2.isCollisionWithBallHappened, true);
+  assert.equal(input.powerHit, 0);
+  assert.equal(game.ball.isPowerHit, false);
+});
+
+test('a jump set accounts for a backcourt defender reaching the net during the set', (t) => {
+  t.mock.method(Math, 'random', () => 0.1);
+  const game = new LatestPhysics(true, false);
+  Object.assign(game.player1, { x: 112, cooldown: 10 });
+  Object.assign(game.player2, { x: 362, y: 109, yVelocity: -1, state: 1 });
+  Object.assign(game.ball, {
+    x: 143,
+    y: 189,
+    xVelocity: -20,
+    yVelocity: 10,
+    frame: 1714,
+    isPowerHit: true,
+  });
+  // The 29-frame route gives P2 time to block. A faster rebound
+  // can still reach the down smash before P2 arrives.
+  advanceAI(game);
+  assert.equal(game.player1.attack.route.frame, 9);
+  for (let i = 1; i <= 9; i++) advanceAI(game);
+  assert.ok(game.ball.isPowerHit && game.ball.yVelocity > 0);
+});
+
+// 912015, point 7. P2 is descending and cannot turn this flat into a down smash.
+function earlyFlatReception() {
+  const game = new LatestPhysics(true, false);
+  Object.assign(game.player1, { x: 154, cooldown: 24 });
+  Object.assign(game.player2, { x: 260, y: 163, yVelocity: 11, state: 1 });
+  Object.assign(game.ball, {
+    x: 193,
+    y: 194,
+    xVelocity: 20,
+    yVelocity: 19,
+    isPowerHit: true,
+    frame: 1757,
+  });
+  return game;
+}
+
+test('an early flat can follow a jump set when the counter is reachable', (t) => {
+  t.mock.method(Math, 'random', () => 0.1);
+  const game = earlyFlatReception();
+  const [first] = advanceAI(game);
+  assert.equal(first.yDirection, -1);
+  assert.equal(first.powerHit, 0);
+  assert.equal(game.player1.attack.direction, null);
+  advanceAI(game);
+  advanceAI(game);
+  assert.equal(game.player1.isCollisionWithBallHappened, false);
+  advanceAI(game);
+  assert.ok(game.ball.isPowerHit);
+  assert.deepEqual([game.ball.xVelocity, game.ball.yVelocity], [20, 0]);
+});
+
+test('early flat checks both return speeds and a second smash off the net', async () => {
+  const { canPlayEarlyFlat } = await load('ai/setup.js');
+  const { predictSmash } = await load('ai/trajectory.js');
+  function safe(y, velocity, ballY, opponentX) {
+    const player = {
+      isPlayer2: false,
+      x: 89,
+      y,
+      yVelocity: velocity,
+      state: 1,
+    };
+    const opponent = {
+      isPlayer2: true,
+      x: opponentX,
+      y: 244,
+      yVelocity: 0,
+      state: 0,
+    };
+    const point = { x: 105, y: ballY, yVelocity: velocity + 1 };
+    return canPlayEarlyFlat(player, opponent, point, predictSmash(point, 3), 3);
+  }
+  assert.equal(safe(199, -13, 155, 356), true);
+  assert.equal(safe(199, -13, 155, 302), false);
+  // A direct down smash fails here, but the net rebound gives P2 another hit.
+  assert.equal(safe(144, -8, 105, 248), false);
+});
+
+// 912026, point 18. P1 can chase the ball before it falls to ground level.
+function directChaseReception() {
+  const game = new LatestPhysics(true, false);
+  Object.assign(game.player1, { x: 172, cooldown: 10 });
+  Object.assign(game.player2, { x: 248, y: 109, yVelocity: 2, state: 2 });
+  Object.assign(game.ball, {
+    x: 244,
+    y: 81,
+    xVelocity: -10,
+    yVelocity: -30,
+    isPowerHit: true,
+    frame: 771,
+  });
+  return game;
+}
+
+test('direct chase waits until after takeoff to choose and hit the flat', (t) => {
+  t.mock.method(Math, 'random', () => 0.79);
+  const game = directChaseReception();
+  const [first] = advanceAI(game);
+  assert.equal(first.yDirection, -1);
+  assert.equal(first.powerHit, 0);
+  assert.equal(game.player1.attack.direction, null);
+  assert.equal(game.player1.attack.route.frame, 12);
+  for (let i = 1; i < 12; i++) {
+    assert.equal(advanceAI(game)[0].powerHit, 0);
+    assert.equal(game.player1.isCollisionWithBallHappened, false);
+  }
+  assert.equal(advanceAI(game)[0].powerHit, 1);
+  assert.equal(game.ball.yVelocity, 0);
+});
+
+test('both early attacks share the optional 80% decision for the incoming ball', async (t) => {
+  const { acceptOptionalAttack } = await load('ai/setup.js');
+  let roll;
+  t.mock.method(Math, 'random', () => roll);
+  for (const create of [earlyFlatReception, directChaseReception]) {
+    for (const accepted of [true, false]) {
+      roll = accepted ? 0.79 : 0.81;
+      const game = create();
+      const [input] = advanceAI(game);
+      const { player1, ball } = game;
+      assert.equal(
+        Boolean(player1.attack.route?.earlyFlat),
+        accepted,
+        create.name
+      );
+      assert.equal(input.powerHit, 0);
+      assert.equal(player1.attack.intent?.accepted, accepted, create.name);
+      roll = 1 - roll;
+      ball.frame++;
+      ball.path = ball.path.slice(1);
+      assert.equal(acceptOptionalAttack(player1, ball), accepted);
+    }
+  }
+});
+
+function incomingSmash(x, ballX, ballY, speedY) {
+  const game = new LatestPhysics(true, false);
+  Object.assign(game.player1, { x, cooldown: 10 });
+  game.player2.x = 400;
+  Object.assign(game.ball, {
+    x: ballX + 20,
+    y: ballY - speedY + 1,
+    xVelocity: -20,
+    yVelocity: speedY - 1,
+    frame: 120,
+    isPowerHit: true,
+  });
+  return game;
+}
+
+for (const [name, x, bx, vx] of [
+  ['centered wall set', 112, 112, -20],
+  ['backward wall set', 90, 60, -10],
+]) {
+  test(name + ' separates before a second contact and smashes across', (t) => {
+    t.mock.method(Math, 'random', () => 0.1);
+    const game = incomingSmash(x, bx, 212, 13);
+    const { player1, ball } = game;
+    const [first] = advanceAI(game);
+    assert.equal(first.powerHit, 0);
+    assert.equal(ball.xVelocity, vx);
+    assert.equal(player1.attack.direction, null);
+    const { frame } = player1.attack.route;
+    assert.ok(frame <= 33);
+    let separated = false;
+    for (let i = 1; i < frame; i++) {
+      advanceAI(game);
+      if (separated) assert.equal(player1.isCollisionWithBallHappened, false);
+      separated ||= !player1.isCollisionWithBallHappened;
+    }
+    assert.ok(separated);
+    assert.equal(advanceAI(game)[0].powerHit, 1);
+    assert.ok(ball.isPowerHit && ball.xVelocity > 0);
+    advanceAI(game);
+    assert.ok(ball.expectedLandingPointX >= 216);
+  });
+}
+
+test('delayed chase skips a reachable unsafe contact before smashing', (t) => {
+  t.mock.method(Math, 'random', () => 0.1);
+  const game = incomingSmash(148, 215, 150, 13);
+  Object.assign(game.ball, { x: 225, xVelocity: -10 });
+  const [first] = advanceAI(game);
+  assert.equal(first.yDirection, -1);
+  const { frame } = game.player1.attack.route;
+  assert.equal(frame, 4);
+  for (let i = 1; i < frame; i++) {
+    advanceAI(game);
+    assert.equal(game.player1.isCollisionWithBallHappened, false);
+  }
+  assert.equal(advanceAI(game)[0].powerHit, 1);
+  assert.ok(game.ball.isPowerHit && game.ball.xVelocity > 0);
 });

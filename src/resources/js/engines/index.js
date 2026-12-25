@@ -15,6 +15,24 @@
 /** @type {AIEngine[]} */
 export const AI_ENGINES = [
   {
+    id: 'dev',
+    date: '',
+    tag: '',
+    commit: 'a12c99b',
+    options: [
+      'anti_block',
+      'block',
+      'defense',
+      'delay',
+      'diving',
+      'early_ball',
+      'fancy',
+      'jump',
+      'serve',
+    ],
+    load: () => import(/* webpackChunkName: "ai-dev" */ '../physics.js'),
+  },
+  {
     id: '9.0',
     date: '2026-12-25',
     tag: 'v9.0.20261225',
@@ -30,7 +48,7 @@ export const AI_ENGINES = [
       'jump',
       'serve',
     ],
-    load: () => import(/* webpackChunkName: "ai-9.0" */ '../physics.js'),
+    load: () => import(/* webpackChunkName: "ai-9.0" */ './v9.0/physics.js'),
   },
   {
     id: '8.0',

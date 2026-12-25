@@ -1,3 +1,4 @@
+import { canPlayThunder } from './route.js';
 import { capability, delay, defense } from '../ui.js';
 import {
   GROUND_HALF_WIDTH,
@@ -195,7 +196,9 @@ export function defendAgainstHit(player, ball, theOtherPlayer, userInput) {
           direct > 3 &&
           predict.length > 3 &&
           predict[3].yVelocity < 3 &&
-          sameside(theOtherPlayer, predict[1].x)
+          sameside(theOtherPlayer, predict[1].x) &&
+          (!player.isPlayer2 ||
+            canPlayThunder(theOtherPlayer, ball.path, frame, direct))
         ) {
           return GROUND_HALF_WIDTH;
         }
@@ -506,19 +509,34 @@ function canSaveByDivingNow(player, ball, targetX) {
 
 export function shouldDive(player, ball, targetX) {
   const { attack } = player;
-  return (
-    capability.diving &&
-    player.state < 3 &&
-    attack.framesUntilHit < 0 &&
-    attack.framesUntilSecondHit < 0 &&
+  if (
+    !capability.diving ||
+    player.state >= 3 ||
+    attack.framesUntilHit >= 0 ||
+    attack.framesUntilSecondHit >= 0 ||
+    !sameside(player, ball.expectedLandingPointX) ||
+    canReceiveOnFoot(player, ball)
+  )
+    return false;
+
+  if (
     areBallAndExpectedLandingOnSameSideOfPlayer(
       player,
       ball.x,
       ball.expectedLandingPointX
-    ) &&
-    sameside(player, ball.expectedLandingPointX) &&
-    !canReceiveOnFoot(player, ball) &&
-    (ball.path.length < DIVE_STRIDES ||
-      canSaveByDivingNow(player, ball, targetX))
-  );
+    )
+  )
+    return (
+      ball.path.length < DIVE_STRIDES ||
+      canSaveByDivingNow(player, ball, targetX)
+    );
+
+  // Before the ball passes, commit only if one more walking step loses the save.
+  if (!canSaveByDivingNow(player, ball, targetX)) return false;
+  const direction = Math.sign(targetX - player.x);
+  const afterStep = {
+    ...player,
+    x: clampPlayerX(player, player.x + 6 * direction),
+  };
+  return !canReachWithImmediateDive(afterStep, ball.path.slice(1), direction);
 }
