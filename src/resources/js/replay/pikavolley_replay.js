@@ -17,6 +17,7 @@ import { Cloud, Wave } from '../cloud_and_wave.js';
 import { PikaPhysics } from '../physics.js';
 import { convert5bitNumberToUserInput } from '../utils/input_conversion.js';
 import { ReplayOverlay } from './replay_overlay.js';
+import { ReplayNames } from './replay_display.js';
 import { ReplayIndex } from './replay_index.js';
 import { ReplayCheckpoints } from './replay_checkpoints.js';
 import { saveReplayPathOrigin } from './replay_path.js';
@@ -48,7 +49,7 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
     this.noInputFrameTotal.menu = Infinity;
 
     this.roomId = roomId;
-    this.nicknames = nicknames;
+    this.names = new ReplayNames(nicknames);
     this.partialPublicIPs = partialPublicIPs;
     this.inputs = inputs;
     this.options = options;
@@ -65,6 +66,9 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
       powerHit: 0,
       getInput: () => {},
     };
+    // Replay uses recorded inputs. Release the live game keys so typing in
+    // the name editor and submitting with Enter work normally.
+    for (const keyboard of this.keyboardArray) keyboard.unsubscribe();
     this.keyboardArray = [this.player1Keyboard, this.player2Keyboard];
     this.seeking = false;
     this.overlay = new ReplayOverlay(this.view.game.container);
@@ -163,9 +167,11 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
   }
 
   showPlayerLabels() {
-    if (this.nicknames) {
-      displayNicknameFor(this.nicknames[0], this.isRoomCreatorPlayer2);
-      displayNicknameFor(this.nicknames[1], !this.isRoomCreatorPlayer2);
+    for (const side of [0, 1]) {
+      displayNicknameFor(
+        this.names.label(side, this.isRoomCreatorPlayer2),
+        side
+      );
     }
     if (this.partialPublicIPs) {
       displayPartialIPFor(this.partialPublicIPs[0], this.isRoomCreatorPlayer2);

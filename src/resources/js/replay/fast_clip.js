@@ -147,7 +147,7 @@ async function copyPackets(bytes, video, index, start, first, signal) {
 export async function encodeClip(
   player,
   canvas,
-  { start, end, overlay, bgm, sfx, signal, progress }
+  { start, end, renderFrame, bgm, sfx, signal, progress }
 ) {
   const replay = player.pikaVolley;
   const index = player.index;
@@ -222,9 +222,7 @@ export async function encodeClip(
       if (signal.aborted) return;
       time = index.secondsAt(frame) - first;
       if (frame > start) replay.gameLoop();
-      if (overlay) replay.overlay.update(replay.physics);
-      player.renderer.render(player.stage);
-      if (!direct) ctx.drawImage(view, 0, 0, width, height);
+      renderFrame(pixels);
       if (native)
         await video.add(time, index.secondsAt(frame + 1) - first - time);
       else await encoder.add(pixels, frame, frame === end);

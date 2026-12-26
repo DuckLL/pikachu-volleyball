@@ -1,19 +1,20 @@
 import { channel } from './channel.js';
 import { filterBadWords } from './bad_words_filtering/chat_filter.js';
 
-/**
- * Display nickname for the player
- * @param {boolean} isForPlayer2
- * @param {string} nickname
- */
-export function displayNicknameFor(nickname, isForPlayer2) {
-  let nicknameElm = null;
-  if (!isForPlayer2) {
-    nicknameElm = document.getElementById('player1-nickname');
-  } else {
-    nicknameElm = document.getElementById('player2-nickname');
+export function displayNicknameFor({ text, mark }, side) {
+  const element = document.getElementById('player' + (side + 1) + '-nickname');
+  element.tabIndex = text ? 0 : -1;
+  element.classList.toggle('edited', Boolean(mark));
+  if (!mark) {
+    element.textContent = text;
+    return;
   }
-  nicknameElm.textContent = nickname;
+  const name = document.createElement('bdi');
+  name.textContent = text;
+  const suffix = document.createElement('span');
+  suffix.className = 'edit-mark';
+  suffix.textContent = mark;
+  element.replaceChildren(name, suffix);
 }
 
 /**

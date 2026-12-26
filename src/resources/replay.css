@@ -136,15 +136,19 @@ span.margin-left-right {
 }
 
 div.nicknames-container {
+  /* P2P uses a 22px base on desktop. Keep that ratio at 864px court width. */
+  --label-size: calc(11 * var(--canvas-width) / 432);
   position: absolute;
   top: 0;
   left: 50%;
   margin-left: -35%; /* half of width */
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  column-gap: calc(1.5 * var(--font-size));
+  /* Keep long labels clear of both scoreboards, as in the exported clip. */
+  grid-template-columns: repeat(2, calc(112 * var(--canvas-width) / 432));
+  justify-content: center;
+  column-gap: calc(1.5 * var(--label-size));
   width: 70%;
-  height: calc(4 * var(--font-size));
+  height: calc(4 * var(--label-size));
   z-index: 9;
 }
 
@@ -166,14 +170,19 @@ div.nicknames-container {
 .nickname,
 .partial-ip {
   color: white;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .nickname {
-  font-size: calc(1.1 * var(--font-size));
+  font-size: calc(1.1 * var(--label-size));
+  line-height: calc(16 * var(--canvas-width) / 432);
 }
 
 .partial-ip {
-  font-size: calc(0.8 * var(--font-size));
+  font-size: calc(0.8 * var(--label-size));
 }
 
 /* CSS for replay is below */
@@ -326,9 +335,6 @@ div.show-checkboxes-container {
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-#keyboard-container {
-  order: 2;
 }
 #flex-container.has-matches {
   justify-content: flex-start;
@@ -521,9 +527,6 @@ div.show-checkboxes-container {
     max-width: 46%;
     height: 70px;
   }
-  #match-panel {
-    order: 1;
-  }
 }
 
 #transport,
@@ -572,12 +575,6 @@ div.show-checkboxes-container {
   background-color: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 @media (max-width: 739px) {
-  .has-matches #replay-view {
-    display: contents;
-  }
-  .has-matches #replay-settings {
-    order: 2;
-  }
   #flex-container.has-matches {
     gap: 6px;
   }
@@ -749,4 +746,144 @@ div.show-checkboxes-container {
   background: #e59421;
   border-radius: 3px;
   pointer-events: none;
+}
+
+/* The replay column follows DOM order, including keyboard navigation. */
+#display-actions:not([hidden]) {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+#display-actions button,
+.display-dialog button {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  border-radius: 8px;
+  font: 600 14px system-ui, sans-serif;
+  padding: 5px 12px;
+  min-height: 36px;
+  cursor: pointer;
+}
+#display-actions button:hover,
+.display-dialog button:enabled:hover {
+  border-color: #268bd9;
+}
+#replay-view > #match-panel {
+  position: static;
+  max-height: 62vh;
+  margin-top: 8px;
+}
+#flex-container.has-matches.inline-matches {
+  display: flex;
+  width: var(--canvas-width);
+}
+.inline-matches #replay-view {
+  width: 100%;
+}
+#replay-settings {
+  margin-top: 6px;
+}
+.nickname[role='button'] {
+  cursor: pointer;
+}
+.nickname.edited:not(.hidden) {
+  display: flex;
+}
+.nickname.edited bdi {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.edit-mark {
+  flex: none;
+  align-self: flex-end;
+  margin: 0 0 0.12em 0.12em;
+  font-size: 0.85em;
+  font-weight: bold;
+  line-height: 0.7;
+  color: #ffdc42;
+  -webkit-text-stroke: 0.1em #172032;
+  paint-order: stroke fill;
+}
+.display-dialog {
+  box-sizing: border-box;
+  width: min(94vw, 420px);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 18px;
+  text-align: left;
+  color: var(--color);
+  background: var(--background-color);
+  font: 15px/1.45 system-ui, sans-serif;
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  border-radius: 16px;
+}
+.display-dialog::backdrop {
+  background: #101820bf;
+}
+.display-dialog h2 {
+  font-size: 19px;
+  margin: 0;
+}
+.display-dialog p {
+  font-size: 14px;
+  opacity: 0.8;
+  margin: 6px 0 14px;
+}
+.display-dialog label,
+.display-dialog footer,
+#layout-list li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.display-dialog label {
+  margin-top: 10px;
+}
+.display-dialog input[type='text'] {
+  min-width: 0;
+  flex: 1;
+  font: 16px system-ui, sans-serif;
+  padding: 9px;
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+.display-dialog footer {
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.display-dialog footer button:first-child {
+  margin-right: auto;
+}
+.display-dialog button[value='apply'] {
+  background: #146bb5;
+  color: white;
+}
+#layout-list {
+  padding: 0;
+  margin: 0;
+}
+#layout-list li {
+  padding: 4px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+}
+#layout-list span {
+  flex: 1;
+}
+#layout-list button {
+  font-size: 18px;
+  min-width: 42px;
+}
+#layout-list button:disabled {
+  cursor: default;
+  opacity: 0.25;
+}
+@media (pointer: coarse) {
+  .display-dialog button,
+  #display-actions button {
+    min-height: 42px;
+  }
 }

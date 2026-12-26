@@ -7,8 +7,7 @@ export function clipBitrate({ width, height }) {
   return Math.max(800000, width * height * 3);
 }
 
-// Capture only the Pixi canvas. P2P labels, IP addresses and chat are DOM
-// elements and never enter this stream. No microphone or screen permissions.
+// Mix only game sounds. The recorder never requests microphone access.
 export function createClipAudio(
   replay,
   context,
@@ -140,21 +139,113 @@ function record(canvas, stream) {
   };
 }
 
+function fitLabel(ctx, text, width) {
+  if (ctx.measureText(text).width <= width) return text;
+  let prefix = '';
+  for (const char of text) {
+    if (ctx.measureText(prefix + char + '…').width > width) break;
+    prefix += char;
+  }
+  return prefix + '…';
+}
+
+function drawPlayerLabels(ctx, replay, labels, names, ips) {
+  ctx.save();
+  const scale = ctx.canvas.width / 432;
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  ctx.globalAlpha = 1;
+  // Match the P2P proportions in replay.css, in 432 × 304 court coordinates.
+  const nameFont = '12.1px Arial, Helvetica, sans-serif';
+  const ipFont = '8.8px Arial, Helvetica, sans-serif';
+  const markFont = 'bold 10.285px Arial, Helvetica, sans-serif';
+  const gap = 16.5;
+  const nameLineHeight = 16;
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#fff';
+  for (const side of [0, 1]) {
+    const identity = replay.isRoomCreatorPlayer2 ? 1 - side : side;
+    if (!labels[identity]) {
+      const { text, mark } = names
+        ? replay.names.label(side, replay.isRoomCreatorPlayer2)
+        : { text: '', mark: '' };
+      ctx.font = markFont;
+      const markWidth = mark ? ctx.measureText('*').width + 1.23 : 0;
+      ctx.font = nameFont;
+      const name = fitLabel(ctx, text, 112 - markWidth);
+      const width = ctx.measureText(name).width;
+      ctx.font = ipFont;
+      const ip = ips
+        ? fitLabel(ctx, String(replay.partialPublicIPs?.[identity] ?? ''), 112)
+        : '';
+      labels[identity] = { name, mark, width, markWidth, ip };
+    }
+    const { name, mark, width, markWidth, ip } = labels[identity];
+    const edge = side ? 216 + gap / 2 : 216 - gap / 2;
+    const x = side ? edge : edge - width - markWidth;
+    ctx.textAlign = 'left';
+    ctx.font = nameFont;
+    if (name) ctx.fillText(name, x, 2.75);
+    if (mark) {
+      ctx.save();
+      ctx.font = markFont;
+      ctx.strokeStyle = '#172032';
+      ctx.lineWidth = 1;
+      ctx.fillStyle = '#ffdc42';
+      ctx.strokeText('*', x + width + 1.23, 6.75);
+      ctx.fillText('*', x + width + 1.23, 6.75);
+      ctx.restore();
+    }
+    if (ip) {
+      ctx.font = ipFont;
+      ctx.textAlign = side ? 'left' : 'right';
+      // Match the leading above the IP glyphs in the replay's CSS line box.
+      ctx.fillText(ip, edge, (name ? nameLineHeight : 0) + 1);
+    }
+  }
+  ctx.restore();
+}
+
 export async function renderClip(
   player,
   canvas,
-  { start, end, overlay, bgm, sfx, download, fast, signal, progress }
+  {
+    start,
+    end,
+    overlay,
+    names = false,
+    ips = false,
+    scores = true,
+    bgm,
+    sfx,
+    download,
+    fast,
+    signal,
+    progress,
+  }
 ) {
   const replay = player.pikaVolley;
   const saved = replay.replayFrameCounter;
   const audio = replay.audio;
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
+  const labels = [];
+  const boards = replay.view.game.scoreBoards;
+  const previous = boards.map((board) => board.renderable);
+  function renderFrame(target) {
+    if (overlay) replay.overlay.update(replay.physics);
+    player.renderer.render(player.stage);
+    const view = player.renderer.view;
+    if (target.canvas !== view)
+      target.drawImage(view, 0, 0, canvas.width, canvas.height);
+    if ((names || ips) && replay.view.game.container.visible)
+      drawPlayerLabels(target, replay, labels, names, ips);
+  }
   let context, finish, stream;
   try {
     player.seekFrame(start);
     replay.seeking = true;
     if (!overlay) replay.overlay.hide();
+    if (!scores) for (const board of boards) board.renderable = false;
     if (download && fast) {
       const { encodeClip } = await import(
         /* webpackChunkName: "clip-encoder" */ './fast_clip.js'
@@ -162,7 +253,7 @@ export async function renderClip(
       return await encodeClip(player, canvas, {
         start,
         end,
-        overlay,
+        renderFrame,
         bgm,
         sfx,
         signal,
@@ -182,8 +273,7 @@ export async function renderClip(
       );
     } else replay.audio = replay.fakeAudio;
     if (download) {
-      player.renderer.render(player.stage);
-      ctx.drawImage(player.renderer.view, 0, 0, canvas.width, canvas.height);
+      renderFrame(ctx);
       stream = canvas.captureStream(60);
       if (output) stream.addTrack(output.stream.getAudioTracks()[0]);
       finish = record(canvas, stream);
@@ -196,9 +286,7 @@ export async function renderClip(
       if (signal.aborted) break;
       if (document.hidden) throw new Error('Tab hidden');
       if (frame > start) replay.gameLoop();
-      if (overlay) replay.overlay.update(replay.physics);
-      player.renderer.render(player.stage);
-      ctx.drawImage(player.renderer.view, 0, 0, canvas.width, canvas.height);
+      renderFrame(ctx);
       progress((frame - start) / (end - start));
       const deadline =
         origin + (player.index.secondsAt(frame + 1) - startTime) * 1000;
@@ -218,6 +306,9 @@ export async function renderClip(
     if (finish) await finish().catch(() => {});
     stream?.getTracks().forEach((track) => track.stop());
     context?.close();
+    boards.forEach((board, i) => {
+      board.renderable = previous[i];
+    });
     replay.audio = audio;
     replay.seeking = false;
     player.seekFrame(saved);

@@ -7,6 +7,7 @@ import { replayPlayer } from './replay_player.js';
 import { hideChat } from './chat_display.js';
 import { channel } from './channel.js';
 import { setupClipEditor } from './clip_editor.js';
+import { setupReplayDisplay } from './replay_display.js';
 import { createNavigation } from './replay_navigation.js';
 
 /** @typedef {import('../physics.js').PikaUserInput} PikaUserInput */
@@ -43,6 +44,7 @@ export function showIndex(index, length) {
     getTimeText,
     selectClip
   );
+  setupReplayDisplay(replayPlayer.pikaVolley);
 }
 
 const scrubberRangeInput = document.getElementById('scrubber-range-input');
@@ -322,7 +324,7 @@ export function setUpUI() {
 
   window.addEventListener('keydown', (event) => {
     if (
-      document.getElementById('clip-dialog').open ||
+      document.querySelector('dialog[open]') ||
       event.target.matches?.('#clip-editor input, #clip-editor select') ||
       event.ctrlKey ||
       event.altKey ||

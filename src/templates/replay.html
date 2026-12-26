@@ -28,11 +28,21 @@
           <div id="player2-chat-box" class="chat-box pre-wrap"></div>
           <div class="nicknames-container">
             <div class="nickname-and-partial-ip left">
-              <span id="player1-nickname" class="nickname"> </span>
+              <span
+                id="player1-nickname"
+                class="nickname"
+                role="button"
+                title="<%= t.editNames %>"
+              ></span>
               <span id="player1-partial-ip" class="partial-ip"> </span>
             </div>
             <div class="nickname-and-partial-ip right">
-              <span id="player2-nickname" class="nickname"> </span>
+              <span
+                id="player2-nickname"
+                class="nickname"
+                role="button"
+                title="<%= t.editNames %>"
+              ></span>
               <span id="player2-partial-ip" class="partial-ip"> </span>
             </div>
           </div>
@@ -219,6 +229,15 @@
               ><input id="clip-overlay" type="checkbox" /> <%= t.includeOverlay
               %></label
             >
+            <label
+              ><input id="clip-names" type="checkbox" /> <%= t.nicknames
+              %></label
+            >
+            <label><input id="clip-ips" type="checkbox" /> <%= t.ips %></label>
+            <label
+              ><input id="clip-scores" type="checkbox" checked /> <%= t.scores
+              %></label
+            >
           </div>
           <p><%= t.exportNote %></p>
           <div id="clip-error" role="alert"></div>
@@ -239,45 +258,49 @@
           <progress id="clip-progress"></progress>
           <button id="clip-cancel"><%= t.cancel %></button>
         </dialog>
-        <div id="replay-settings">
-          <div id="replay-speed" class="margin-top-little">
-            <button
-              type="button"
-              id="speed-btn-5-fps"
-              class="btn-for-replay disable-dbl-tap-zoom"
-            >
-              5 fps
-            </button>
-            <button
-              type="button"
-              id="speed-btn-half-times"
-              class="btn-for-replay disable-dbl-tap-zoom"
-            >
-              &times;0.5
-            </button>
-            <button
-              type="button"
-              id="speed-btn-1-times"
-              class="btn-for-replay disable-dbl-tap-zoom selected"
-            >
-              &times;1
-            </button>
-            <button
-              type="button"
-              id="speed-btn-2-times"
-              class="btn-for-replay disable-dbl-tap-zoom"
-            >
-              &times;2
-            </button>
-            <label for="fps-input"> FPS: </label>
-            <input
-              id="fps-input"
-              type="number"
-              inputmode="numeric"
-              min="1"
-              max="60"
-            />
+        <div id="replay-speed" class="margin-top-little">
+          <button
+            type="button"
+            id="speed-btn-5-fps"
+            class="btn-for-replay disable-dbl-tap-zoom"
+          >
+            5 fps
+          </button>
+          <button
+            type="button"
+            id="speed-btn-half-times"
+            class="btn-for-replay disable-dbl-tap-zoom"
+          >
+            &times;0.5
+          </button>
+          <button
+            type="button"
+            id="speed-btn-1-times"
+            class="btn-for-replay disable-dbl-tap-zoom selected"
+          >
+            &times;1
+          </button>
+          <button
+            type="button"
+            id="speed-btn-2-times"
+            class="btn-for-replay disable-dbl-tap-zoom"
+          >
+            &times;2
+          </button>
+          <label for="fps-input"> FPS: </label>
+          <input
+            id="fps-input"
+            type="number"
+            inputmode="numeric"
+            min="1"
+            max="60"
+          />
+          <div id="display-actions" hidden>
+            <button id="edit-names"><%= t.editNames %></button>
+            <button id="edit-layout"><%= t.layout %></button>
           </div>
+        </div>
+        <div id="replay-settings">
           <div class="margin-top-little show-checkboxes-container">
             <label>
               <input id="show-keyboard-checkbox" type="checkbox" checked />
@@ -364,5 +387,73 @@
       <div id="play-mark" class="hidden">&#x25b6;&#xfe0e;</div>
       <div id="pause-mark" class="hidden">&#x275a;&#x275a;</div>
     </div>
+    <dialog
+      class="display-dialog"
+      id="names-dialog"
+      aria-labelledby="names-title"
+    >
+      <form method="dialog">
+        <h2 id="names-title"><%= t.editNames %></h2>
+        <p><%= t.nameHint %></p>
+        <label
+          >P1
+          <input
+            type="text"
+            id="left-name"
+            maxlength="24"
+            autocomplete="off"
+            dir="auto"
+        /></label>
+        <label
+          >P2
+          <input
+            type="text"
+            id="right-name"
+            maxlength="24"
+            autocomplete="off"
+            dir="auto"
+        /></label>
+        <footer>
+          <button type="button" id="reset-names"><%= t.resetDisplay %></button>
+          <button type="button" value="cancel"><%= t.cancel %></button
+          ><button value="apply"><%= t.applyDisplay %></button>
+        </footer>
+      </form>
+    </dialog>
+    <dialog
+      class="display-dialog"
+      id="layout-dialog"
+      aria-labelledby="layout-title"
+    >
+      <form method="dialog">
+        <h2 id="layout-title"><%= t.layout %></h2>
+        <p><%= t.layoutHint %></p>
+        <ol id="layout-list" data-up="<%= t.up %>" data-down="<%= t.down %>">
+          <li data-target="game-canvas-container">
+            <span><%= t.court %></span>
+          </li>
+          <li data-target="keyboard-container">
+            <span><%= t.keyboard %></span>
+          </li>
+          <li data-target="timeline"><span><%= t.timeline %></span></li>
+          <li data-target="transport"><span><%= t.playback %></span></li>
+          <li data-target="navigator"><span><%= t.navigation %></span></li>
+          <li data-target="replay-speed"><span><%= t.speed %></span></li>
+          <li data-target="clip-editor"><span><%= t.exportVideo %></span></li>
+          <li data-target="match-panel"><span><%= t.matches %></span></li>
+          <li data-target="replay-settings">
+            <span><%= t.displayOptions %></span>
+          </li>
+        </ol>
+        <label
+          ><input type="checkbox" id="pin-matches" /> <%= t.pinMatches %></label
+        >
+        <footer>
+          <button type="button" id="reset-layout"><%= t.resetDisplay %></button>
+          <button type="button" value="cancel"><%= t.cancel %></button
+          ><button value="apply"><%= t.applyDisplay %></button>
+        </footer>
+      </form>
+    </dialog>
   </body>
 </html>
