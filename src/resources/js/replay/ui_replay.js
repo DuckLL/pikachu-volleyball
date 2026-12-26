@@ -6,10 +6,44 @@
 import { replayPlayer } from './replay_player.js';
 import { hideChat } from './chat_display.js';
 import { channel } from './channel.js';
+import { setupClipEditor } from './clip_editor.js';
+import { createNavigation } from './replay_navigation.js';
 
 /** @typedef {import('../physics.js').PikaUserInput} PikaUserInput */
 
 let pausedByBtn = false;
+let updateNavigation;
+
+function syncReplayAudio() {
+  const audio = replayPlayer.pikaVolley?.audio;
+  audio?.turnBGMVolume?.(
+    document.getElementById('turn-on-bgm-checkbox').checked
+  );
+  audio?.turnSFXVolume?.(
+    document.getElementById('turn-on-sfx-checkbox').checked
+  );
+}
+
+export function showIndex(index, length) {
+  syncReplayAudio();
+  const seek = (frame, play) => {
+    replayPlayer.seekFrame(frame);
+    pausedByBtn = !play;
+    if (play) {
+      replayPlayer.ticker.start();
+      replayPlayer.playBGMProperly();
+    }
+    adjustPlayPauseBtnIcon();
+  };
+  const selectClip = setupClipEditor(replayPlayer, seek, getTimeText);
+  updateNavigation = createNavigation(
+    index,
+    length,
+    seek,
+    getTimeText,
+    selectClip
+  );
+}
 
 const scrubberRangeInput = document.getElementById('scrubber-range-input');
 const playPauseBtn = document.getElementById('play-pause-btn');
@@ -100,6 +134,11 @@ export function setUpUI() {
   // @ts-ignore
   playPauseBtn.disabled = true;
   playPauseBtn.addEventListener('click', () => {
+    if (
+      replayPlayer.pikaVolley.replayFrameCounter ===
+      replayPlayer.pikaVolley.inputs.length
+    )
+      replayPlayer.seekFrame(0);
     if (replayPlayer.ticker.started) {
       replayPlayer.ticker.stop();
       replayPlayer.stopBGM();
@@ -258,31 +297,9 @@ export function setUpUI() {
     }
   });
 
-  const turnOnBGMCheckbox = document.getElementById('turn-on-bgm-checkbox');
-  turnOnBGMCheckbox.addEventListener('change', () => {
-    if (replayPlayer.pikaVolley === null) {
-      return;
-    }
-    // @ts-ignore
-    if (turnOnBGMCheckbox.checked) {
-      replayPlayer.pikaVolley.audio.turnBGMVolume(true);
-    } else {
-      replayPlayer.pikaVolley.audio.turnBGMVolume(false);
-    }
-  });
-
-  const turnOnSFXCheckbox = document.getElementById('turn-on-sfx-checkbox');
-  turnOnSFXCheckbox.addEventListener('change', () => {
-    if (replayPlayer.pikaVolley === null) {
-      return;
-    }
-    // @ts-ignore
-    if (turnOnSFXCheckbox.checked) {
-      replayPlayer.pikaVolley.audio.turnSFXVolume(true);
-    } else {
-      replayPlayer.pikaVolley.audio.turnSFXVolume(false);
-    }
-  });
+  for (const id of ['turn-on-bgm-checkbox', 'turn-on-sfx-checkbox']) {
+    document.getElementById(id).addEventListener('change', syncReplayAudio);
+  }
 
   const graphicSharpCheckbox = document.getElementById(
     'graphic-sharp-checkbox'
@@ -304,7 +321,35 @@ export function setUpUI() {
   });
 
   window.addEventListener('keydown', (event) => {
-    if (event.code === 'Space') {
+    if (
+      document.getElementById('clip-dialog').open ||
+      event.target.matches?.('#clip-editor input, #clip-editor select') ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.metaKey ||
+      event.target.id === 'fps-input'
+    )
+      return;
+    const shortcut = {
+      Comma: 'prev-frame',
+      Period: 'next-frame',
+      BracketLeft: 'prev-point',
+      BracketRight: 'next-point',
+      KeyR: 'before-point',
+      KeyI: 'mark-start',
+      KeyO: 'mark-end',
+    }[event.code];
+    if (shortcut && updateNavigation) {
+      event.preventDefault();
+      document.getElementById(shortcut).click();
+    } else if (event.code === 'Space') {
+      if (
+        event.target !== scrubberRangeInput &&
+        event.target.closest?.(
+          'button, summary, input, select, textarea, [contenteditable]'
+        )
+      )
+        return;
       event.preventDefault();
       playPauseBtn.click();
     } else if (event.code === 'ArrowLeft') {
@@ -346,6 +391,10 @@ export function adjustPlayPauseBtnIcon() {
 }
 
 export function noticeEndOfReplay() {
+  replayPlayer.ticker.stop();
+  replayPlayer.stopBGM();
+  pausedByBtn = true;
+  adjustPlayPauseBtnIcon();
   const noticeBoxEndOfReplay = document.getElementById('notice-end-of-replay');
   noticeBoxEndOfReplay.classList.remove('hidden');
 }
@@ -375,6 +424,7 @@ export function setMaxForScrubberRange(max) {
 export function moveScrubberTo(value) {
   // @ts-ignore
   scrubberRangeInput.value = value;
+  updateNavigation?.(value);
 }
 
 /**

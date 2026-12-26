@@ -553,7 +553,7 @@ function planUpcomingSingleHit(
         !capability.early_ball &&
         direction < 4 &&
         approach.fromGround &&
-        approach.runUpFrames < 10 + (roll() % 6) &&
+        approach.runUpFrames < (capability.unbeaten ? 12 : 10 + (roll() % 6)) &&
         theOtherPlayer.yVelocity > -1
       ) {
         continue;
@@ -574,7 +574,7 @@ function planUpcomingSingleHit(
         }
       }
       if (
-        trajectory.length > 20 + (roll() % 20) &&
+        trajectory.length > (capability.unbeaten ? 36 : 20 + (roll() % 20)) &&
         (theOtherPlayer.yVelocity > -1 ||
           Math.abs(contact.x - GROUND_HALF_WIDTH) > 72)
       ) {
@@ -584,7 +584,7 @@ function planUpcomingSingleHit(
         continue;
       }
       if (
-        roll() % 10 < 6 &&
+        (capability.unbeaten || roll() % 10 < 6) &&
         samesideloss(theOtherPlayer, trajectory[trajectory.length - 1].x) &&
         (trajectory.length < bestScore ||
           (trajectory.length === bestScore && winsTie(trajectory)))
@@ -853,7 +853,9 @@ function executeFollowUp(player, ball, contact, theOtherPlayer) {
 
   if (player.attack.juke && player.attack.framesUntilSecondHit === 0) {
     if (
-      (true_rand() % 10 < 5 || ball.x === GROUND_HALF_WIDTH) &&
+      (capability.unbeaten ||
+        true_rand() % 10 < 5 ||
+        ball.x === GROUND_HALF_WIDTH) &&
       !(
         theOtherPlayer.state > 0 &&
         Math.abs(theOtherPlayer.x - GROUND_HALF_WIDTH) < 72 &&
@@ -1045,7 +1047,8 @@ function chooseFollowUpSmash(
 }
 
 function adjustInitialHit(player, ball, contact, theOtherPlayer, userInput) {
-  aimAwayFromOpponent(player, ball, contact, theOtherPlayer);
+  if (!capability.unbeaten)
+    aimAwayFromOpponent(player, ball, contact, theOtherPlayer);
   bypassBlock(player, ball, contact, theOtherPlayer, userInput);
 
   if (

@@ -4,6 +4,7 @@
 //
 // Run: npm test
 import test from 'node:test';
+import seedrandom from 'seedrandom';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -2183,33 +2184,36 @@ test('jump on the landing frame when even a running dive falls short', (t) => {
   assert.equal(player2.isCollisionWithBallHappened, true);
 });
 
-test('wait until the last possible dive even if the ball has not passed yet', (t) => {
-  t.mock.method(Math, 'random', () => 0.1);
-  const game = new LatestPhysics(false, true);
-  const { player1, player2, ball } = game;
-  Object.assign(player1, { x: 178, y: 109, yVelocity: -1, state: 1 });
-  Object.assign(player2, { x: 266, cooldown: 2 });
-  Object.assign(ball, {
-    x: 230,
-    y: 118,
-    xVelocity: 20,
-    yVelocity: 5,
-    isPowerHit: true,
-    frame: 100,
+for (const level of [10, 999]) {
+  test(`level ${level} waits until the last possible dive even before the ball passes`, (t) => {
+    configure({ ...DEFAULT_CAPS, unbeaten: level === 999 }, 0, 4);
+    t.after(() => configure(DEFAULT_CAPS, 0, 4));
+    t.mock.method(Math, 'random', () => 0.1);
+    const game = new LatestPhysics(false, true);
+    const { player1, player2, ball } = game;
+    Object.assign(player1, { x: 178, y: 109, yVelocity: -1, state: 1 });
+    Object.assign(player2, { x: 266, cooldown: 2 });
+    Object.assign(ball, {
+      x: 230,
+      y: 118,
+      xVelocity: 20,
+      yVelocity: 5,
+      isPowerHit: true,
+      frame: 100,
+    });
+
+    assert.equal(advanceAI(game)[1].powerHit, 0);
+    assert.equal(player2.x, 272);
+    const [, dive] = advanceAI(game);
+    assert.equal(ball.x, 270);
+    assert.equal(dive.powerHit, 1);
+    assert.equal(player2.state, 3);
+
+    for (let i = 0; i < 10; i++) advanceAI(game);
+    assert.equal(ball.x - player2.x, 32);
+    assert.equal(player2.isCollisionWithBallHappened, true);
   });
-
-  assert.equal(advanceAI(game)[1].powerHit, 0);
-  assert.equal(player2.x, 272);
-  const [, dive] = advanceAI(game);
-  assert.equal(ball.x, 270);
-  assert.equal(dive.powerHit, 1);
-  assert.equal(player2.state, 3);
-
-  for (let i = 0; i < 10; i++) advanceAI(game);
-  assert.equal(ball.x - player2.x, 32);
-  assert.equal(player2.isCollisionWithBallHappened, true);
-});
-
+}
 test('dive again in time to reach a rebound from the back wall', (t) => {
   t.mock.method(Math, 'random', () => 0.25);
   const game = new LatestPhysics(false, true);
@@ -3226,3 +3230,144 @@ test('delayed chase skips a reachable unsafe contact before smashing', (t) => {
   assert.equal(advanceAI(game)[0].powerHit, 1);
   assert.ok(game.ball.isPowerHit && game.ball.xVelocity > 0);
 });
+
+test('level 999 keeps level 10 variety and avoids a direct losing counter', async () => {
+  const { secureContact } = await load('ai/unbeaten.js');
+  const { calculateExpectedLandingPointXFor } = await load('ai/trajectory.js');
+  const { player1, player2, ball } = new LatestPhysics(true, true);
+  Object.assign(player1, { x: 172, y: 129, yVelocity: 7, state: 1 });
+  Object.assign(player2, { x: 248, y: 108, yVelocity: 0, state: 1 });
+  Object.assign(ball, { x: 229, y: 77, xVelocity: -1, yVelocity: 11 });
+  calculateExpectedLandingPointXFor(ball);
+  const hit = (yDirection) => {
+    const input = { xDirection: -1, yDirection, powerHit: 1 };
+    secureContact(player2, ball, player1, input);
+    return input;
+  };
+  assert.deepEqual(hit(1), { xDirection: -1, yDirection: 0, powerHit: 1 });
+  assert.deepEqual(hit(-1), { xDirection: -1, yDirection: -1, powerHit: 1 });
+  player1.x = 32;
+  assert.deepEqual(hit(1), { xDirection: -1, yDirection: 1, powerHit: 1 });
+});
+
+test('level 999 holds both serves scoreless with varied attacks', (t) => {
+  configure({ ...DEFAULT_CAPS, unbeaten: true }, 0, 4);
+  t.after(() => {
+    configure(DEFAULT_CAPS, 0, 4);
+    setCustomRng(null);
+  });
+  const hits = [0, 0];
+  let movingUp = 0;
+  let random = mulberry32(0);
+  t.mock.method(Math, 'random', () => random());
+  for (let seed = 1; seed <= 4; seed++) {
+    random = mulberry32(seed);
+    setCustomRng(mulberry32(seed + 100));
+    const game = new LatestPhysics(true, true);
+    game.ball.initializeForNewRound(seed % 2 === 0);
+    const players = [game.player1, game.player2];
+    const keys = [{}, {}];
+    const recent = [0, 0];
+    for (let frame = 0; frame < 12000; frame++) {
+      const before = players.map((p) => p.isCollisionWithBallHappened);
+      assert.equal(
+        game.runEngineForNextFrame(keys),
+        false,
+        `seed ${seed} landed at frame ${frame}`
+      );
+      players.forEach((p, i) => {
+        if (before[i] || !p.isCollisionWithBallHappened) return;
+        if (p.state !== 2) return;
+        recent[i]++;
+        hits[i]++;
+        if (keys[i].xDirection && keys[i].yDirection === -1) movingUp++;
+      });
+      if ((frame + 1) % 3000 === 0) {
+        assert.ok(
+          recent.every((n) => n > 20),
+          'both players keep attacking'
+        );
+        recent.fill(0);
+      }
+    }
+  }
+  const ratio = movingUp / (hits[0] + hits[1]);
+  assert.ok(ratio > 0.1 && ratio < 0.3, 'moving up smash fraction: ' + ratio);
+});
+
+// The game shares one settings object. Switch the preset at the start
+// of each player's turn so the two levels play the same live ball.
+test('level 999 wins against level 10 from either court and either serve', async (t) => {
+  configure(DEFAULT_CAPS, 0, 4);
+  const { capability } = await load('ui.js');
+  t.after(() => {
+    configure(DEFAULT_CAPS, 0, 4);
+    setCustomRng(null);
+  });
+  let random = mulberry32(0);
+  t.mock.method(Math, 'random', () => random());
+  for (const seed of [
+    93073, 93151, 2003, 2006, 2017, 2040, 2045, 2046, 2071, 2185, 5139, 5377,
+    5381, 12037, 12216, 12248, 12258,
+  ]) {
+    const right = seed % 2 === 1;
+    random = seedrandom.alea('game' + seed);
+    setCustomRng(seedrandom.alea('r' + seed));
+    const game = new LatestPhysics(true, true);
+    game.ball.initializeForNewRound(Math.floor(seed / 2) % 2 === 1);
+    for (const player of [game.player1, game.player2]) {
+      Object.defineProperty(player, 'isComputer', {
+        get() {
+          capability.unbeaten = player.isPlayer2 === right;
+          return true;
+        },
+      });
+    }
+    const keys = [{}, {}];
+    let landed = false;
+    for (let frame = 0; frame < 30000 && !landed; frame++)
+      landed = game.runEngineForNextFrame(keys);
+    assert.ok(landed, 'unresolved rally ' + seed);
+    assert.equal(game.ball.punchEffectX < 216, right, 'lost rally ' + seed);
+  }
+});
+
+for (const seed of [20, 1315, 2004]) {
+  test(
+    'level 999 P2 covers the net rebound against level 10, seed ' + seed,
+    async (t) => {
+      configure(DEFAULT_CAPS, 0, 4);
+      const { capability } = await load('ui.js');
+      t.after(() => {
+        configure(DEFAULT_CAPS, 0, 4);
+        setCustomRng(null);
+      });
+      t.mock.method(Math, 'random', seedrandom.alea('m' + seed));
+      // The two-engine replay initialized both pairs of serve selectors twice.
+      for (let i = 0; i < 4; i++) Math.random();
+      setCustomRng(seedrandom.alea('init'));
+      const game = new LatestPhysics(true, true);
+      setCustomRng(seedrandom.alea('r' + seed));
+      for (const player of [game.player1, game.player2]) {
+        player.initializeForNewRound();
+        Object.defineProperty(player, 'isComputer', {
+          get() {
+            capability.unbeaten = player.isPlayer2;
+            return true;
+          },
+        });
+      }
+      game.ball.initializeForNewRound(seed % 2 === 1);
+      const keys = [{}, {}];
+      for (let frame = 1; frame <= 6000; frame++) {
+        if (game.runEngineForNextFrame(keys)) {
+          assert.ok(
+            game.ball.punchEffectX < 216,
+            'P2 conceded on frame ' + frame
+          );
+          break;
+        }
+      }
+    }
+  );
+}

@@ -307,6 +307,7 @@ function airborneSetup(player, opponent, contact, choices, flightTime) {
 }
 
 export function acceptOptionalAttack(player, ball) {
+  if (capability.unbeaten) return true;
   const { attack } = player;
   const landingFrame = ball.frame + ball.path.length;
   const landingX = ball.expectedLandingPointX;

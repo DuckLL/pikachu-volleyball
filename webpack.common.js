@@ -62,7 +62,13 @@ const pagesFor = (lang) => {
     page({
       template: 'src/templates/replay.html',
       filename: `${lang}/replay/index.html`,
-      chunks: ['runtime', ...translation, 'replay', 'dark_color_scheme'],
+      chunks: [
+        'runtime',
+        ...translation,
+        'replay',
+        'dark_color_scheme',
+        'service_worker',
+      ],
       templateParameters: (compilation) => ({
         lang,
         t: JSON.parse(readText(compilation, `${lang}.json`)).replay,
@@ -93,12 +99,41 @@ module.exports = {
     runtimeChunk: { name: 'runtime' }, // this is for code-sharing between "main.js" and "ko.js"
     splitChunks: {
       chunks: 'all',
+      cacheGroups: {
+        clipMuxer: {
+          test: /[\\/]node_modules[\\/]mediabunny[\\/]/,
+          name: 'clip-muxer',
+          enforce: true,
+        },
+        clipAudio: {
+          test: /[\\/]node_modules[\\/]@mediabunny[\\/]aac-encoder[\\/]/,
+          name: 'clip-audio',
+          enforce: true,
+        },
+      },
     },
   },
   plugins: [
     new CleanWebpackPlugin(),
     new CopyPlugin({
       patterns: [
+        {
+          from: 'node_modules/h264-mp4-encoder/embuild/dist/h264-mp4-encoder.web.js',
+          to: 'clip-h264.js',
+          info: { minimized: true },
+        },
+        {
+          from: 'node_modules/h264-mp4-encoder/LICENSE.md',
+          to: 'clip-h264.js.LICENSE.txt',
+        },
+        {
+          from: 'node_modules/@mediabunny/aac-encoder/licenses/ffmpeg/COPYING.LGPLv2.1',
+          to: 'clip-ffmpeg.LICENSE.txt',
+        },
+        {
+          from: 'node_modules/@mediabunny/aac-encoder/README.md',
+          to: 'clip-aac-build.LICENSE.txt',
+        },
         {
           context: 'src/',
           from: 'resources/assets/**/*.+(json|png|mp3|wav)',

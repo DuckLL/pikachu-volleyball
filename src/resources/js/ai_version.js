@@ -8,6 +8,7 @@
  */
 'use strict';
 
+import { capability } from './ai_settings.js';
 import { confirmRestart } from './confirm_restart.js';
 import { AI_ENGINES, DEFAULT_AI_ENGINE } from './engines/index.js';
 import { localStorageWrapper } from './utils/local_storage_wrapper.js';
@@ -53,6 +54,16 @@ function loadChoice() {
  * @param {import('./engines/index.js').AIEngine} engine
  */
 function showSupportedOptions(engine) {
+  const levels = /** @type {HTMLSelectElement} */ (
+    document.getElementById('ai-level')
+  );
+  const unbeaten = levels?.options.namedItem('level-999');
+  if (unbeaten) {
+    unbeaten.disabled = !engine.options.includes('unbeaten');
+    // Historical engines already see the level 10 switches. Keep the
+    // preferred preset intact across URL overrides and failed loads.
+    if (capability.unbeaten) levels.value = unbeaten.disabled ? '10' : '999';
+  }
   for (const id of AI_OPTION_IDS) {
     const element = /** @type {HTMLInputElement|null} */ (
       document.getElementById(id)

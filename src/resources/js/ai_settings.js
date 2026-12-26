@@ -17,11 +17,13 @@ export var capability = {
   anti_block: true,
   early_ball: false,
   jump: false,
+  unbeaten: false,
 };
 export var delay = 0; // 3 is good
 export var defense = 4; // mid, mid_mirror, mirror, predict, close
 
 const MAX_DELAY = 30;
+const switches = Object.keys(capability).filter((key) => key !== 'unbeaten');
 
 /** Values of the capabilities in order, then delay and defense */
 const level = [
@@ -117,7 +119,7 @@ function applyAISettings(settings) {
   };
   for (const [key, on] of Object.entries(settings.capability)) {
     capability[key] = on;
-    setControl(key, 'checked', on);
+    if (key !== 'unbeaten') setControl(key, 'checked', on);
   }
   defense = settings.defense;
   delay = settings.delay;
@@ -135,10 +137,17 @@ function applyAISettings(settings) {
 
 /** Show the level whose settings are in effect, or "custom" if none is. */
 function showAILevel() {
-  const now = [...Object.values(capability), delay, defense];
+  const now = [...switches.map((key) => capability[key]), delay, defense];
   const i = level.findIndex((l) => l.every((value, j) => value === now[j]));
-  // @ts-ignore
-  document.getElementById('ai-level').value = i < 0 ? 'custom' : i;
+  // Level 999 extends level 10. Changing a gameplay switch exits the preset.
+  if (i !== 10) capability.unbeaten = false;
+  const levels = getInput('ai-level');
+  levels.value =
+    capability.unbeaten && !levels.options.namedItem('level-999')?.disabled
+      ? '999'
+      : i < 0
+      ? 'custom'
+      : String(i);
 }
 
 /** Check the group checkboxes whose serves are all on. */
@@ -173,7 +182,7 @@ function switchServes(player, from, to, on) {
  * viewer, which only reads the settings through the physics engines) skip it.
  */
 function setUpAISettingsUI() {
-  for (const key of Object.keys(capability)) {
+  for (const key of switches) {
     getInput(key).addEventListener('change', () => {
       capability[key] = getInput(key).checked;
     });
@@ -210,15 +219,14 @@ function setUpAISettingsUI() {
   const levelSelect = getInput('ai-level');
   levelSelect.addEventListener('change', () => {
     levelSelect.blur(); // hand the keyboard back to the game
-    const values = level[parseInt(levelSelect.value)];
-    const capabilities = Object.keys(capability).map((key, i) => [
-      key,
-      values[i],
-    ]);
+    const unbeaten = levelSelect.value === '999';
+    const values = level[unbeaten ? 10 : Number(levelSelect.value)];
+    if (!values) return;
+    const capabilities = switches.map((key, i) => [key, values[i]]);
     const [levelDelay, levelDefense] = values.slice(-2);
     applyAISettings({
       ...currentAISettings(),
-      capability: Object.fromEntries(capabilities),
+      capability: { ...Object.fromEntries(capabilities), unbeaten },
       delay: levelDelay,
       defense: levelDefense,
     });

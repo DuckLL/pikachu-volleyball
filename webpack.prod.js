@@ -10,15 +10,14 @@ module.exports = merge(common, {
     new WorkboxPlugin.GenerateSW({
       swDest: 'sw.js',
       cleanupOutdatedCaches: true,
-      // The first visit downloads what the current game needs. Released AIs
-      // and the music are kept once used, so those work offline after that.
+      // A first offline export needs the replay soundtrack and codec chunks
+      // even if no clip was downloaded while the browser was online.
       exclude: [
         /\.map$/,
         /\.LICENSE\.txt$/,
         /^manifest.*\.js$/,
         /^_redirects$/,
         /^ai-.*\.bundle\.js$/,
-        /bgm\.mp3$/,
         /images\/(screenshot|controls.*)\.png$/,
       ],
       ignoreURLParametersMatching: [/^utm_/, /^(ai|log|touch)$/],
@@ -30,12 +29,9 @@ module.exports = merge(common, {
           handler: 'NetworkFirst',
           options: { cacheName: 'ai-engines' },
         },
-        {
-          urlPattern: /\/bgm\.mp3$/,
-          handler: 'CacheFirst',
-          options: { cacheName: 'bgm' },
-        },
       ],
+      // Let the first replay tab use the installed codecs without a reload.
+      clientsClaim: true,
       skipWaiting: false,
     }),
   ],

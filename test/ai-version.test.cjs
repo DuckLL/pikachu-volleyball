@@ -14,7 +14,7 @@ const source = fs
   .replaceAll('export function', 'function');
 
 /** Open the page with the given releases, newest first. */
-function openPage(stored, releases, search = '') {
+function openPage(stored, releases, search = '', levels = null) {
   let onChange;
   const select = {
     value: '',
@@ -22,23 +22,35 @@ function openPage(stored, releases, search = '') {
     blur() {},
     addEventListener: (type, listener) => (onChange = listener),
   };
-  const engines = releases.map((id) => ({ id, date: '', options: [] }));
-  vm.runInNewContext(`${source}\nsetUpAIVersionSelect();`, {
-    AI_ENGINES: engines,
-    DEFAULT_AI_ENGINE: engines[0],
-    URLSearchParams,
-    location: { search },
-    document: {
-      getElementById: (id) => (id === 'ai-version' ? select : null),
-      createElement: () => ({}),
-    },
-    localStorageWrapper: {
-      get: (key) => stored[key] ?? null,
-      set: (key, value) => (stored[key] = value),
-    },
-  });
+  const engines = releases.map((id) => ({
+    id,
+    date: '',
+    options: id === 'dev' ? ['unbeaten'] : [],
+  }));
+  const attach = vm.runInNewContext(
+    `${source}\nsetUpAIVersionSelect();setUpAIVersion`,
+    {
+      AI_ENGINES: engines,
+      capability: { unbeaten: levels?.value === '999' },
+      Event,
+      DEFAULT_AI_ENGINE: engines[0],
+      URLSearchParams,
+      location: { search },
+      document: {
+        getElementById: (id) =>
+          id === 'ai-version' ? select : id === 'ai-level' ? levels : null,
+        createElement: () => ({}),
+      },
+      localStorageWrapper: {
+        get: (key) => stored[key] ?? null,
+        set: (key, value) => (stored[key] = value),
+      },
+    }
+  );
   return {
     version: () => select.value,
+    attach,
+    engines,
     choose(id) {
       select.value = id;
       onChange();
@@ -77,4 +89,33 @@ test('?ai= wins and does not change the choice', () => {
   const page = openPage(stored, ['9.0', '8.0', '7.0'], '?ai=8.0');
   assert.equal(page.version(), '8.0');
   assert.equal(openPage(stored, ['9.0', '8.0', '7.0']).version(), '7.0');
+});
+
+test('visiting an older AI temporarily displays 10 without saving over 999', () => {
+  const option = {};
+  const levels = {
+    options: { namedItem: () => option },
+    value: '999',
+    dispatchEvent: () => assert.fail('saved temporary downgrade'),
+  };
+  const page = openPage({}, ['dev', '8.0'], '?ai=8.0', levels);
+  assert.equal(levels.value, '10');
+  assert.ok(option.disabled);
+  page.choose('dev');
+  assert.equal(levels.value, '999');
+  assert.ok(!option.disabled);
+});
+
+test('failed engine loading restores the active level 999 preset', async () => {
+  const option = {};
+  const levels = { options: { namedItem: () => option }, value: '999' };
+  const page = openPage({}, ['dev', '8.0'], '?ai=8.0', levels);
+  page.engines[1].load = async () => {
+    throw new Error('offline');
+  };
+  page.attach({ aiVersion: 'dev' });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(page.version(), 'dev');
+  assert.equal(levels.value, '999');
+  assert.equal(option.disabled, false);
 });

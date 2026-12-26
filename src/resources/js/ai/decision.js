@@ -1,3 +1,5 @@
+import { capability } from '../ui.js';
+import { secureContact, skipFollowUp, waitForNetRebound } from './unbeaten.js';
 import { planTouch } from './setup.js';
 import { GROUND_HALF_WIDTH, PLAYER_HALF_LENGTH } from './constants.js';
 import { canReachX, isJumpLanding, playerYpredictNow } from './prediction.js';
@@ -56,6 +58,37 @@ function followRoute(player, ball, opponent, input) {
 }
 
 export function letAIDecideUserInput(player, ball, theOtherPlayer, userInput) {
+  // A cancelled smash can still need its final step for a normal touch.
+  const finishApproach =
+    capability.unbeaten &&
+    player.attack.framesUntilHit === 0 &&
+    player.attack.approach;
+  decide(player, ball, theOtherPlayer, userInput);
+  if (
+    capability.unbeaten &&
+    waitForNetRebound(player, ball, theOtherPlayer, userInput)
+  ) {
+    cancelAttack(player.attack);
+    userInput.xDirection = -1;
+    userInput.yDirection = 0;
+    userInput.powerHit = 0;
+    return;
+  }
+  if (
+    finishApproach &&
+    !userInput.powerHit &&
+    player.state === 1 &&
+    !player.isCollisionWithBallHappened &&
+    !canReachX(player, ball.x, 0) &&
+    canReachX(player, ball.x, 1) &&
+    Math.abs(playerYpredictNow(player, 0) - ball.y) <= PLAYER_HALF_LENGTH
+  )
+    userInput.xDirection = Math.sign(ball.x - player.x);
+  if (capability.unbeaten)
+    secureContact(player, ball, theOtherPlayer, userInput);
+}
+
+function decide(player, ball, theOtherPlayer, userInput) {
   userInput.xDirection = 0;
   userInput.yDirection = 0;
   userInput.powerHit = 0;
@@ -67,6 +100,8 @@ export function letAIDecideUserInput(player, ball, theOtherPlayer, userInput) {
     return;
   }
   const { attack } = player;
+  if (capability.unbeaten && skipFollowUp(player, ball, theOtherPlayer))
+    cancelAttack(attack);
   if (attack.route) {
     if (followRoute(player, ball, theOtherPlayer, userInput)) return;
     cancelAttack(attack);

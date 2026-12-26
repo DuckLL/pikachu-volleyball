@@ -304,7 +304,18 @@ function coverDeepFlat(player, contact, opponent, frame, targetX) {
   const reaches = (position, shot) =>
     canReturnSmash(position, shot, contactFrameAfterStep);
   const usual = afterStep(step);
-  if (reaches(usual, flat)) return targetX;
+  // A dive saves the flat but can leave the net open during recovery.
+  const canWalk = (position) =>
+    flat
+      .slice(0, -1)
+      .some(
+        (point, t) =>
+          point.y >= PLAYER_TOUCHING_GROUND_Y_COORD - PLAYER_HALF_LENGTH &&
+          canReachX(position, point.x, t + frame + 1)
+      );
+  const usualReach = reaches(usual, flat);
+  const preferWalk = capability.unbeaten && player.yVelocity >= 0 && usualReach;
+  if (usualReach && (!preferWalk || canWalk(usual))) return targetX;
   const mustMove =
     opponent.isPlayer2 && !canHitX(opponent, contact.x, frame, 4);
   const spikes = (mustMove ? [shots[5]] : [shots[4], shots[5]]).filter(
@@ -313,7 +324,11 @@ function coverDeepFlat(player, contact, opponent, frame, targetX) {
   );
   for (let dx = step + 1; dx <= 1; dx++) {
     const cover = afterStep(dx);
-    if (reaches(cover, flat) && spikes.every((shot) => reaches(cover, shot)))
+    if (
+      reaches(cover, flat) &&
+      (!preferWalk || canWalk(cover)) &&
+      spikes.every((shot) => reaches(cover, shot))
+    )
       return cover.x;
   }
   return targetX;

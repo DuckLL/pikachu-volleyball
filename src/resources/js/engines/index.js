@@ -18,7 +18,7 @@ export const AI_ENGINES = [
     id: 'dev',
     date: '',
     tag: '',
-    commit: 'a12c99b',
+    commit: '6ec4608',
     options: [
       'anti_block',
       'block',
@@ -29,6 +29,7 @@ export const AI_ENGINES = [
       'fancy',
       'jump',
       'serve',
+      'unbeaten',
     ],
     load: () => import(/* webpackChunkName: "ai-dev" */ '../physics.js'),
   },

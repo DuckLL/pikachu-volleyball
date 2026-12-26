@@ -48,6 +48,7 @@ export function planRearCombo(
   runUpFrames,
   roll
 ) {
+  if (capability.unbeaten) return bestScore;
   let flatNetX = 0;
   for (let direction = 0; capability.fancy && direction < 6; direction++) {
     if (bestScore < 0 && player.attack.direction === 4) {
@@ -129,7 +130,8 @@ export function scoreAirCombo(
   const ground = phase === 'ground';
   const { attack } = player;
   if (!capability.fancy || (continuing && attack.juke)) return bestScore;
-  const pass = (chance) => continuing || roll() % 10 < chance;
+  const pass = (chance) =>
+    capability.unbeaten || continuing || roll() % 10 < chance;
   const immediate = runUpFrames === 0;
   const originX = immediate ? player.x : contact.x;
   const reach = immediate ? PLAYER_HALF_LENGTH + 6 : PLAYER_LENGTH;
@@ -145,7 +147,7 @@ export function scoreAirCombo(
       break;
     }
     if (ground && direction === 0 && contact.yVelocity > 60) continue;
-    if (continuing && roll() % 10 < 1) continue;
+    if (continuing && !capability.unbeaten && roll() % 10 < 1) continue;
     const trajectory = contact.predict[direction];
     const liveFlat = frame === 0 && (direction === 2 || direction === 3);
     const steps = direction === 3 ? [forward, -forward] : [0];

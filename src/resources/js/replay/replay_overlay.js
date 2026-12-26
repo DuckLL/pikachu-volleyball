@@ -36,10 +36,15 @@ export class ReplayOverlay {
     container.addChild(this.hitbox1, this.hitbox2, this.netHitboxes);
   }
 
-  /**
-   * Redraw for the current frame.
-   * @param {{player1: {x: number, y: number}, player2: {x: number, y: number}, ball: any}} physics
-   */
+  hide() {
+    this.path.clear();
+    for (const graphics of this.predict) graphics.clear();
+    this.hitbox1.visible =
+      this.hitbox2.visible =
+      this.netHitboxes.visible =
+        false;
+  }
+
   update(physics) {
     const { player1, player2, ball } = physics;
 

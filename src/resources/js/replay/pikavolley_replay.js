@@ -17,6 +17,7 @@ import { Cloud, Wave } from '../cloud_and_wave.js';
 import { PikaPhysics } from '../physics.js';
 import { convert5bitNumberToUserInput } from '../utils/input_conversion.js';
 import { ReplayOverlay } from './replay_overlay.js';
+import { ReplayIndex } from './replay_index.js';
 import { ReplayCheckpoints } from './replay_checkpoints.js';
 import { saveReplayPathOrigin } from './replay_path.js';
 import {
@@ -172,6 +173,35 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
     }
   }
 
+  // Warm the existing checkpoints in the same pass as score detection.
+  // Yield between chunks so a long P2P recording doesn't freeze the page.
+  async buildIndex(progress) {
+    const index = new ReplayIndex();
+    const audio = this.audio;
+    this.seeking = true;
+    this.audio = this.fakeAudio;
+    try {
+      while (this.replayFrameCounter < this.inputs.length) {
+        const deadline = performance.now() + 12;
+        do {
+          this.gameLoop();
+          index.record(this);
+        } while (
+          this.replayFrameCounter < this.inputs.length &&
+          performance.now() < deadline
+        );
+        progress(this.replayFrameCounter / this.inputs.length);
+        if (this.replayFrameCounter < this.inputs.length)
+          await new Promise((resolve) => setTimeout(resolve, 0));
+      }
+      index.finish();
+      return index;
+    } finally {
+      this.audio = audio;
+      this.seeking = false;
+    }
+  }
+
   seekToFrame(frame) {
     const target = Math.max(
       0,
@@ -218,8 +248,6 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
       noticeEndOfReplay();
       return;
     }
-
-    if (!this.seeking) moveScrubberTo(this.replayFrameCounter);
 
     this.readInputs(this.replayFrameCounter);
     if (!this.seeking)
@@ -281,6 +309,7 @@ export class PikachuVolleyballReplay extends PikachuVolleyball {
     super.gameLoop();
     this.checkpoints.record(this);
     if (!this.seeking) {
+      moveScrubberTo(this.replayFrameCounter);
       this.overlay.update(this.physics);
     }
   }

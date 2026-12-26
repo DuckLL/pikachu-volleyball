@@ -22,214 +22,345 @@
   </head>
   <body>
     <div id="flex-container">
-      <div id="game-canvas-container">
-        <div id="player1-chat-box" class="chat-box pre-wrap"></div>
-        <div id="player2-chat-box" class="chat-box pre-wrap"></div>
-        <div class="nicknames-container">
-          <div class="nickname-and-partial-ip left">
-            <span id="player1-nickname" class="nickname"> </span>
-            <span id="player1-partial-ip" class="partial-ip"> </span>
+      <main id="replay-view">
+        <div id="game-canvas-container">
+          <div id="player1-chat-box" class="chat-box pre-wrap"></div>
+          <div id="player2-chat-box" class="chat-box pre-wrap"></div>
+          <div class="nicknames-container">
+            <div class="nickname-and-partial-ip left">
+              <span id="player1-nickname" class="nickname"> </span>
+              <span id="player1-partial-ip" class="partial-ip"> </span>
+            </div>
+            <div class="nickname-and-partial-ip right">
+              <span id="player2-nickname" class="nickname"> </span>
+              <span id="player2-partial-ip" class="partial-ip"> </span>
+            </div>
           </div>
-          <div class="nickname-and-partial-ip right">
-            <span id="player2-nickname" class="nickname"> </span>
-            <span id="player2-partial-ip" class="partial-ip"> </span>
+          <div class="fade-in-box loading black hidden" id="loading-box">
+            <div>
+              <p id="load-status" data-analyzing="<%= t.analyzing %>">
+                <%= t.loading %>
+              </p>
+              <div id="progress-bar-border">
+                <div id="progress-bar" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+          <div id="dropbox" class="fade-in-box">
+            <label class="custom-file-upload">
+              <%= t.openFile %>
+              <input id="file-input" type="file" />
+            </label>
+            <p><%= t.dropHint %></p>
+          </div>
+          <div class="fade-in-box notice hidden" id="notice-end-of-replay">
+            <p><%= t.replayIsOver %></p>
+            <button type="button" id="play-again-btn" class="btn-in-box">
+              <%= t.playAgain %>
+            </button>
+            <button type="button" id="open-another-btn" class="btn-in-box">
+              <%= t.openAnotherFile %>
+            </button>
+          </div>
+          <div class="fade-in-box notice hidden" id="notice-file-open-error">
+            <p><%= t.fileOpenError %></p>
+            <button
+              type="button"
+              id="notice-file-open-error-ok-btn"
+              class="btn-in-box"
+            >
+              <%= t.ok %>
+            </button>
           </div>
         </div>
-        <div class="fade-in-box loading black hidden" id="loading-box">
-          <div>
-            <p><%= t.loading %></p>
-            <div id="progress-bar-border">
-              <div id="progress-bar" style="width: 0%"></div>
+        <div id="navigator" hidden>
+          <div class="replay-tools">
+            <button id="prev-point" title="<%= t.prevPoint %> [">
+              ‹ <%= t.prevPoint %>
+            </button>
+            <button id="before-point" title="<%= t.beforePoint %> R">
+              ↶ <%= t.beforePoint %>
+            </button>
+            <button id="next-point" title="<%= t.nextPoint %> ]">
+              <%= t.nextPoint %> ›
+            </button>
+          </div>
+          <div class="replay-tools">
+            <button id="prev-frame" title="<%= t.prevFrame %> (,)">
+              −1 <%= t.frame %>
+            </button>
+            <span id="frame-count"></span>
+            <button id="next-frame" title="<%= t.nextFrame %> (.)">
+              +1 <%= t.frame %>
+            </button>
+          </div>
+        </div>
+        <div id="keyboard-container" class="flex-for-keyboard">
+          <div class="grid-for-keyboard">
+            <div id="z-key" class="keyboard-key">Z</div>
+            <div id="r-key" class="keyboard-key">R</div>
+            <div id="d-key" class="keyboard-key">D</div>
+            <div id="v-key" class="keyboard-key">V</div>
+            <div id="g-key" class="keyboard-key">G</div>
+          </div>
+          <div class="grid-for-keyboard">
+            <div id="enter-key" class="keyboard-key">Enter</div>
+            <div id="up-key" class="keyboard-key">&uarr;</div>
+            <div id="left-key" class="keyboard-key">&larr;</div>
+            <div id="down-key" class="keyboard-key">&darr;</div>
+            <div id="right-key" class="keyboard-key">&rarr;</div>
+          </div>
+        </div>
+        <div id="timeline">
+          <span id="clip-span" hidden></span>
+          <input
+            id="scrubber-range-input"
+            class="disable-dbl-tap-zoom"
+            type="range"
+            min="0"
+            max="100"
+            value="0"
+          />
+        </div>
+        <div id="transport">
+          <button
+            type="button"
+            id="play-pause-btn"
+            class="btn-for-replay disable-dbl-tap-zoom"
+          >
+            &#x25b6;&#xfe0e;
+          </button>
+          <span class="margin-left-right">
+            <span id="time-current"> 0:00 </span>
+            /
+            <span id="time-duration"> 0:00 </span>
+          </span>
+          <div class="inline">
+            <button
+              type="button"
+              id="seek-backward-3"
+              class="btn-for-replay disable-dbl-tap-zoom"
+            >
+              −3s
+            </button>
+            <button
+              type="button"
+              id="seek-backward-1"
+              class="btn-for-replay disable-dbl-tap-zoom"
+            >
+              −1s
+            </button>
+            <button
+              type="button"
+              id="seek-forward-1"
+              class="btn-for-replay disable-dbl-tap-zoom"
+            >
+              +1s
+            </button>
+            <button
+              type="button"
+              id="seek-forward-3"
+              class="btn-for-replay disable-dbl-tap-zoom"
+            >
+              +3s
+            </button>
+          </div>
+        </div>
+        <details
+          id="clip-editor"
+          hidden
+          data-invalid="<%= t.invalidRange %>"
+          data-error="<%= t.recordError %>"
+          data-encoder-error="<%= t.encoderError %>"
+          data-seconds="<%= t.seconds %>"
+        >
+          <summary>
+            <%= t.exportVideo %> <span id="clip-duration"></span>
+          </summary>
+          <div class="clip-row">
+            <label for="clip-start"><%= t.start %> #</label>
+            <input id="clip-start" type="number" min="0" inputmode="numeric" />
+            <button id="jump-start" title="<%= t.start %>"></button>
+            <button id="mark-start" title="<%= t.mark %> (I)">
+              <%= t.mark %>
+            </button>
+          </div>
+          <div class="clip-row">
+            <label for="clip-end"><%= t.end %> #</label>
+            <input id="clip-end" type="number" min="0" inputmode="numeric" />
+            <button id="jump-end" title="<%= t.end %>"></button>
+            <button id="mark-end" title="<%= t.mark %> (O)">
+              <%= t.mark %>
+            </button>
+          </div>
+          <div class="clip-options">
+            <button id="clip-point"><%= t.usePoint %></button>
+            <button id="clip-moment" title="<%= t.beforePoint %>">
+              <%= t.scoringMoment %>
+            </button>
+            <label
+              ><%= t.resolution %>
+              <select id="clip-scale">
+                <option value="1">1× · 432 × 304</option>
+                <option value="2" selected>2× · 864 × 608</option>
+                <option value="3">3× · 1296 × 912</option>
+                <option value="4">4× · 1728 × 1216</option>
+              </select>
+            </label>
+            <label
+              ><input id="clip-bgm" type="checkbox" checked /> <%= t.bgm
+              %></label
+            >
+            <label
+              ><input id="clip-sfx" type="checkbox" checked /> <%= t.sfx
+              %></label
+            >
+            <label
+              ><input id="clip-overlay" type="checkbox" /> <%= t.includeOverlay
+              %></label
+            >
+          </div>
+          <p><%= t.exportNote %></p>
+          <div id="clip-error" role="alert"></div>
+          <div class="clip-options">
+            <button id="clip-preview"><%= t.preview %></button>
+            <button id="clip-download"><%= t.downloadVideo %></button>
+            <a id="clip-save" hidden><%= t.selectedClip %> ↓</a>
+          </div>
+        </details>
+        <dialog id="clip-dialog">
+          <strong
+            id="clip-status"
+            data-recording="<%= t.recording %>"
+            data-encoding="<%= t.encoding %>"
+            ><%= t.preview %></strong
+          >
+          <canvas id="clip-canvas"></canvas>
+          <progress id="clip-progress"></progress>
+          <button id="clip-cancel"><%= t.cancel %></button>
+        </dialog>
+        <div id="replay-settings">
+          <div id="replay-speed" class="margin-top-little">
+            <button
+              type="button"
+              id="speed-btn-5-fps"
+              class="btn-for-replay disable-dbl-tap-zoom"
+            >
+              5 fps
+            </button>
+            <button
+              type="button"
+              id="speed-btn-half-times"
+              class="btn-for-replay disable-dbl-tap-zoom"
+            >
+              &times;0.5
+            </button>
+            <button
+              type="button"
+              id="speed-btn-1-times"
+              class="btn-for-replay disable-dbl-tap-zoom selected"
+            >
+              &times;1
+            </button>
+            <button
+              type="button"
+              id="speed-btn-2-times"
+              class="btn-for-replay disable-dbl-tap-zoom"
+            >
+              &times;2
+            </button>
+            <label for="fps-input"> FPS: </label>
+            <input
+              id="fps-input"
+              type="number"
+              inputmode="numeric"
+              min="1"
+              max="60"
+            />
+          </div>
+          <div class="margin-top-little show-checkboxes-container">
+            <label>
+              <input id="show-keyboard-checkbox" type="checkbox" checked />
+              <%= t.keyboard %>
+            </label>
+            <label>
+              <input id="show-chat-checkbox" type="checkbox" checked />
+              <%= t.chat %>
+            </label>
+            <label>
+              <input id="show-nicknames-checkbox" type="checkbox" checked />
+              <%= t.nicknames %>
+            </label>
+            <label>
+              <input id="show-ip-addresses-checkbox" type="checkbox" checked />
+              <%= t.ips %>
+            </label>
+            <label>
+              <input id="turn-on-bgm-checkbox" type="checkbox" checked />
+              <%= t.bgm %>
+            </label>
+            <label>
+              <input id="turn-on-sfx-checkbox" type="checkbox" checked />
+              <%= t.sfx %>
+            </label>
+            <label>
+              <input id="graphic-sharp-checkbox" type="checkbox" checked />
+              <%= t.graphicSharp %>
+            </label>
+            <label>
+              <input id="turn-on-path-checkbox" type="checkbox" checked />
+              <%= t.path %>
+            </label>
+            <label>
+              <input id="turn-on-predict-checkbox" type="checkbox" checked />
+              <%= t.predict %>
+            </label>
+            <label>
+              <input id="turn-on-hitboxes-checkbox" type="checkbox" checked />
+              <%= t.hitboxes %>
+            </label>
+          </div>
+          <div class="margin-top-little">
+            <div class="color-scheme-toggle-switch-container">
+              <input
+                type="checkbox"
+                id="dark-color-scheme-checkbox-1"
+                class="toggle-switch dark-color-scheme-checkbox"
+              />
+              <label for="dark-color-scheme-checkbox-1"> </label>
             </div>
           </div>
         </div>
-        <div id="dropbox" class="fade-in-box">
-          <label class="custom-file-upload">
-            <%= t.openFile %>
-            <input id="file-input" type="file" />
-          </label>
-          <p><%= t.dropHint %></p>
-        </div>
-        <div class="fade-in-box notice hidden" id="notice-end-of-replay">
-          <p><%= t.replayIsOver %></p>
-          <button type="button" id="play-again-btn" class="btn-in-box">
-            <%= t.playAgain %>
-          </button>
-          <button type="button" id="open-another-btn" class="btn-in-box">
-            <%= t.openAnotherFile %>
-          </button>
-        </div>
-        <div class="fade-in-box notice hidden" id="notice-file-open-error">
-          <p><%= t.fileOpenError %></p>
-          <button
-            type="button"
-            id="notice-file-open-error-ok-btn"
-            class="btn-in-box"
-          >
-            <%= t.ok %>
+      </main>
+      <aside
+        id="match-panel"
+        hidden
+        data-unfinished="<%= t.unfinished %>"
+        data-swapped="<%= t.swapped %>"
+        data-no-points="<%= t.noPoints %>"
+        data-no-highlights="<%= t.noHighlights %>"
+        data-dives="<%= t.dives %>"
+        data-combo="<%= t.combo %>"
+        data-turns="<%= t.turns %>"
+        data-fast="<%= t.fast %>"
+      >
+        <header>
+          <strong><%= t.matches %></strong><span>P1 &nbsp;·&nbsp; P2</span>
+        </header>
+        <div id="match-list"></div>
+        <div class="replay-tabs">
+          <button id="all-points" aria-pressed="true"><%= t.points %></button>
+          <button id="highlights" aria-pressed="false">
+            ★ <%= t.highlights %>
           </button>
         </div>
-      </div>
-      <div id="keyboard-container" class="flex-for-keyboard">
-        <div class="grid-for-keyboard">
-          <div id="z-key" class="keyboard-key">Z</div>
-          <div id="r-key" class="keyboard-key">R</div>
-          <div id="d-key" class="keyboard-key">D</div>
-          <div id="v-key" class="keyboard-key">V</div>
-          <div id="g-key" class="keyboard-key">G</div>
-        </div>
-        <div class="grid-for-keyboard">
-          <div id="enter-key" class="keyboard-key">Enter</div>
-          <div id="up-key" class="keyboard-key">&uarr;</div>
-          <div id="left-key" class="keyboard-key">&larr;</div>
-          <div id="down-key" class="keyboard-key">&darr;</div>
-          <div id="right-key" class="keyboard-key">&rarr;</div>
-        </div>
-      </div>
-      <div>
-        <input
-          id="scrubber-range-input"
-          class="disable-dbl-tap-zoom"
-          type="range"
-          min="0"
-          max="100"
-          value="0"
-        />
-      </div>
-      <div>
-        <button
-          type="button"
-          id="play-pause-btn"
-          class="btn-for-replay disable-dbl-tap-zoom"
-        >
-          &#x25b6;&#xfe0e;
-        </button>
-        <span class="margin-left-right">
-          <span id="time-current"> 0:00 </span>
-          /
-          <span id="time-duration"> 0:00 </span>
-        </span>
-        <div class="inline">
-          <button
-            type="button"
-            id="seek-backward-3"
-            class="btn-for-replay disable-dbl-tap-zoom"
-          >
-            &lt;&lt; 3
-          </button>
-          <button
-            type="button"
-            id="seek-backward-1"
-            class="btn-for-replay disable-dbl-tap-zoom"
-          >
-            &lt;&lt; 1
-          </button>
-          <button
-            type="button"
-            id="seek-forward-1"
-            class="btn-for-replay disable-dbl-tap-zoom"
-          >
-            1 &gt;&gt;
-          </button>
-          <button
-            type="button"
-            id="seek-forward-3"
-            class="btn-for-replay disable-dbl-tap-zoom"
-          >
-            3 &gt;&gt;
-          </button>
-        </div>
-        <div class="margin-top-little">
-          <button
-            type="button"
-            id="speed-btn-5-fps"
-            class="btn-for-replay disable-dbl-tap-zoom"
-          >
-            5 fps
-          </button>
-          <button
-            type="button"
-            id="speed-btn-half-times"
-            class="btn-for-replay disable-dbl-tap-zoom"
-          >
-            &times;0.5
-          </button>
-          <button
-            type="button"
-            id="speed-btn-1-times"
-            class="btn-for-replay disable-dbl-tap-zoom selected"
-          >
-            &times;1
-          </button>
-          <button
-            type="button"
-            id="speed-btn-2-times"
-            class="btn-for-replay disable-dbl-tap-zoom"
-          >
-            &times;2
-          </button>
-          <label for="fps-input"> FPS: </label>
-          <input
-            id="fps-input"
-            type="number"
-            inputmode="numeric"
-            min="1"
-            max="60"
-          />
-        </div>
-        <div class="margin-top-little show-checkboxes-container">
-          <label>
-            <input id="show-keyboard-checkbox" type="checkbox" checked />
-            <%= t.keyboard %>
-          </label>
-          <label>
-            <input id="show-chat-checkbox" type="checkbox" checked />
-            <%= t.chat %>
-          </label>
-          <label>
-            <input id="show-nicknames-checkbox" type="checkbox" checked />
-            <%= t.nicknames %>
-          </label>
-          <label>
-            <input id="show-ip-addresses-checkbox" type="checkbox" checked />
-            <%= t.ips %>
-          </label>
-          <label>
-            <input id="turn-on-bgm-checkbox" type="checkbox" checked />
-            <%= t.bgm %>
-          </label>
-          <label>
-            <input id="turn-on-sfx-checkbox" type="checkbox" checked />
-            <%= t.sfx %>
-          </label>
-          <label>
-            <input id="graphic-sharp-checkbox" type="checkbox" checked />
-            <%= t.graphicSharp %>
-          </label>
-          <label>
-            <input id="turn-on-path-checkbox" type="checkbox" checked />
-            <%= t.path %>
-          </label>
-          <label>
-            <input id="turn-on-predict-checkbox" type="checkbox" checked />
-            <%= t.predict %>
-          </label>
-          <label>
-            <input id="turn-on-hitboxes-checkbox" type="checkbox" checked />
-            <%= t.hitboxes %>
-          </label>
-        </div>
-        <div class="margin-top-little">
-          <div class="color-scheme-toggle-switch-container">
-            <input
-              type="checkbox"
-              id="dark-color-scheme-checkbox-1"
-              class="toggle-switch dark-color-scheme-checkbox"
-            />
-            <label for="dark-color-scheme-checkbox-1"> </label>
-          </div>
-        </div>
-      </div>
+        <p
+          id="list-hint"
+          data-points="<%= t.pointHint %>"
+          data-highlights="<%= t.highlightHint %>"
+        ></p>
+        <div id="point-list"></div>
+      </aside>
       <div id="play-mark" class="hidden">&#x25b6;&#xfe0e;</div>
       <div id="pause-mark" class="hidden">&#x275a;&#x275a;</div>
     </div>
