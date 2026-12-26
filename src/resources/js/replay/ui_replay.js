@@ -245,19 +245,6 @@ export function setUpUI() {
     location.reload();
   });
 
-  const keyboardContainer = document.getElementById('keyboard-container');
-  const showKeyboardCheckbox = document.getElementById(
-    'show-keyboard-checkbox'
-  );
-  showKeyboardCheckbox.addEventListener('change', () => {
-    // @ts-ignore
-    if (showKeyboardCheckbox.checked) {
-      keyboardContainer.classList.remove('hidden');
-    } else {
-      keyboardContainer.classList.add('hidden');
-    }
-  });
-
   const showChatCheckbox = document.getElementById('show-chat-checkbox');
   showChatCheckbox.addEventListener('change', () => {
     // @ts-ignore

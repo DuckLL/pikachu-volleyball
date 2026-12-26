@@ -1,3 +1,4 @@
+import { setupLayoutDrag } from './layout_drag.js';
 import { localStorageWrapper } from '../utils/local_storage_wrapper.js';
 
 const get = (id) => document.getElementById(id);
@@ -36,6 +37,9 @@ export function restoreLayout(raw, ids) {
     : [];
   return {
     order: [...new Set([...valid, ...ids])],
+    hidden: ids.filter(
+      (id) => Array.isArray(saved?.hidden) && saved.hidden.includes(id)
+    ),
     pinned: saved?.pinned !== false,
   };
 }
@@ -49,65 +53,72 @@ function setupLayout() {
   const wide = window.matchMedia('(min-width: 740px)');
   const rows = [...list.children];
   const ids = rows.map((row) => row.dataset.target);
+  const keyboard = get('show-keyboard-checkbox');
   let layout = restoreLayout(localStorageWrapper.get(LAYOUT_KEY), ids);
 
   function apply() {
-    const sidebar = wide.matches && layout.pinned && !panel.hidden;
+    const sidebar =
+      wide.matches &&
+      layout.pinned &&
+      !panel.hidden &&
+      !layout.hidden.includes(panel.id);
+    keyboard.checked = !layout.hidden.includes('keyboard-container');
     const container = get('flex-container');
     container.classList.toggle('inline-matches', !sidebar);
     if (sidebar) container.insertBefore(panel, get('play-mark'));
     for (const id of layout.order) {
+      get(id).classList.toggle('layout-hidden', layout.hidden.includes(id));
       if (sidebar && id === panel.id) continue;
       view.appendChild(get(id));
     }
   }
-  function updateButtons() {
-    for (const row of rows) {
-      row.querySelector('.up').disabled = row === list.firstElementChild;
-      row.querySelector('.down').disabled = row === list.lastElementChild;
-    }
+  function save() {
+    localStorageWrapper.set(LAYOUT_KEY, JSON.stringify(layout));
   }
+  keyboard.onchange = () => {
+    const id = 'keyboard-container';
+    layout.hidden = layout.hidden.filter((item) => item !== id);
+    if (!keyboard.checked) layout.hidden.push(id);
+    get(id).classList.toggle('layout-hidden', !keyboard.checked);
+    save();
+  };
   for (const row of rows) {
     const title = row.textContent.trim();
-    for (const direction of ['up', 'down']) {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = direction;
-      button.textContent = direction === 'up' ? '↑' : '↓';
-      button.setAttribute(
-        'aria-label',
-        title + ' · ' + list.dataset[direction]
-      );
-      button.onclick = () => {
-        if (direction === 'up')
-          list.insertBefore(row, row.previousElementSibling);
-        else list.insertBefore(row.nextElementSibling, row);
-        updateButtons();
-        (button.disabled
-          ? row.querySelector('button:enabled')
-          : button
-        ).focus();
-      };
-      row.appendChild(button);
-    }
+    const toggle = document.createElement('input');
+    toggle.type = 'checkbox';
+    toggle.setAttribute('aria-label', title);
+    const handle = document.createElement('button');
+    handle.type = 'button';
+    handle.className = 'layout-handle';
+    handle.setAttribute('aria-label', list.dataset.move + ' · ' + title);
+    handle.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+    handle.textContent = title;
+    row.replaceChildren(toggle, handle);
   }
+  setupLayoutDrag(list);
   function display(value) {
     pin.checked = value.pinned;
-    for (const id of value.order) list.appendChild(rows[ids.indexOf(id)]);
-    updateButtons();
+    for (const id of value.order) {
+      const row = rows[ids.indexOf(id)];
+      row.querySelector('input').checked = !value.hidden.includes(id);
+      list.appendChild(row);
+    }
   }
   get('edit-layout').onclick = () => {
     display(layout);
     dialog.showModal();
   };
-  get('reset-layout').onclick = () => display({ order: ids, pinned: true });
+  get('reset-layout').onclick = () => display(restoreLayout(null, ids));
   dialog.querySelector('[value=cancel]').onclick = () => dialog.close();
   dialog.querySelector('form').onsubmit = () => {
     layout = {
       order: [...list.children].map((row) => row.dataset.target),
+      hidden: rows
+        .filter((row) => !row.querySelector('input').checked)
+        .map((row) => row.dataset.target),
       pinned: pin.checked,
     };
-    localStorageWrapper.set(LAYOUT_KEY, JSON.stringify(layout));
+    save();
     apply();
   };
   wide.addEventListener('change', apply);

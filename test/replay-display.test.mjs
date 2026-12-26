@@ -29,13 +29,17 @@ test('missing names remain blank after a side switch', () => {
 
 test('layout restores valid unique blocks and appends new ones', () => {
   const ids = ['court', 'keyboard', 'timeline'];
-  assert.deepEqual(restoreLayout('bad', ids), { order: ids, pinned: true });
+  assert.deepEqual(restoreLayout('bad', ids), {
+    order: ids,
+    hidden: [],
+    pinned: true,
+  });
   assert.deepEqual(
     restoreLayout(
       '{"order":["timeline","gone","timeline","court"],"pinned":false}',
       ids
     ),
-    { order: ['timeline', 'court', 'keyboard'], pinned: false }
+    { order: ['timeline', 'court', 'keyboard'], hidden: [], pinned: false }
   );
 });
 
@@ -46,4 +50,18 @@ test('a literal asterisk stays part of the original name, separate from the edit
   assert.deepEqual(names.label(1, false), { text: '小黑', mark: ' *' });
   names.edit(1, '小白*');
   assert.deepEqual(names.label(1, false), { text: '小白*', mark: '' });
+});
+
+test('hidden sections survive reordering without hiding new sections', () => {
+  const ids = ['court', 'keyboard', 'timeline'];
+  const raw = JSON.stringify({
+    order: ['keyboard', 'court'],
+    hidden: ['keyboard', 'deleted', 'keyboard'],
+  });
+  assert.deepEqual(restoreLayout(raw, ids), {
+    order: ['keyboard', 'court', 'timeline'],
+    hidden: ['keyboard'],
+    pinned: true,
+  });
+  assert.deepEqual(restoreLayout('{"hidden":"court"}', ids).hidden, []);
 });

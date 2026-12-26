@@ -862,6 +862,25 @@ div.show-checkboxes-container {
   background: #146bb5;
   color: white;
 }
+/* Keep the layout controls accessible even when speed controls are off. */
+#replay-view > .layout-hidden:not(#replay-speed),
+#replay-speed.layout-hidden > :not(#display-actions) {
+  display: none;
+}
+#layout-dialog {
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  scroll-padding-bottom: 76px;
+}
+#layout-dialog footer {
+  position: sticky;
+  bottom: -18px;
+  z-index: 2;
+  background: var(--background-color);
+  margin: 10px -18px -18px;
+  padding: 12px 18px;
+  border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
 #layout-list {
   padding: 0;
   margin: 0;
@@ -870,16 +889,45 @@ div.show-checkboxes-container {
   padding: 4px 0;
   border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent);
 }
-#layout-list span {
+#layout-list input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0 9px;
+  cursor: pointer;
+  accent-color: #146bb5;
+}
+#layout-list .layout-handle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   flex: 1;
+  text-align: left;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
 }
-#layout-list button {
-  font-size: 18px;
-  min-width: 42px;
+.layout-handle::after {
+  content: '';
+  width: 12px;
+  height: 18px;
+  background: radial-gradient(circle, currentColor 1.5px, transparent 1.6px) 0 0 /
+    6px 6px;
+  opacity: 0.65;
 }
-#layout-list button:disabled {
-  cursor: default;
-  opacity: 0.25;
+#layout-list input:not(:checked) + button {
+  opacity: 0.6;
+}
+#layout-list li.dragging {
+  position: relative;
+  z-index: 1;
+  border-radius: 8px;
+  background: var(--background-color);
+  box-shadow: 0 3px 14px #0003;
+}
+#layout-list .dragging .layout-handle {
+  border-color: #268bd9;
+  cursor: grabbing;
 }
 @media (pointer: coarse) {
   .display-dialog button,
