@@ -14,14 +14,14 @@ You can play this game on the website: https://pika.duckll.tw/
 
 Every released AI can be played with the current game: pick it under "AI Version" on the start screen (or in "Settings / About" during a game), or open `/en/?ai=<version>` (for example `/en/?ai=4.2`). The choice is remembered. Switching during a game asks first, since it restarts the game and clears the score and the replay record. Settings the selected AI does not read are greyed out (1.0–2.0 have none; 4.2 added anti-block and early ball; 6.0 added defense mode and delay).
 
-Choose `9.0` to play the newest AI, or `8.0` to compare the previous strategy. The 9.0 AI plans when to jump and where to move. On the contact frame it scores the live paths again, reusing the random draws from the approach. It then chooses the shot direction and any follow-up.
+Choose `10.0` to play the newest AI, or `9.0` to compare the previous strategy. Version 10.0 adds level 999 and improves attack planning, last-chance dives and counter defense for player 2.
 
 Each release has a Git tag `vX.Y.YYYYMMDD`. The extraction script copies the tag's `src/resources/js/physics.js` and any `ai/*.js` modules into `src/resources/js/engines/vX.Y/`. It generates a settings adapter and updates `src/_redirects` so old version links select the matching engine. For versions 1.0 through 3.0 it also separates AI randomness from replay randomness.
 
 To release a new version:
 
 ```sh
-git tag -a v10.0.20270101 -m "Pikachu Volleyball Super AI 10.0.20270101"
+git tag -a v11.0.20270101 -m "Pikachu Volleyball Super AI 11.0.20270101"
 node scripts/extract-engines.mjs   # regenerates engines/ and _redirects
 npm test                           # AI-vs-AI smoke test of every engine, plus the regression tests
 npm run build

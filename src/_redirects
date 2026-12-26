@@ -2,6 +2,8 @@
 /version.html / 301
 /replay /en/replay/ 301
 /replay/ /en/replay/ 301
+/version/9020261225 /en/?ai=9.0 301
+/version/9020261225/* /en/?ai=9.0 301
 /version/8020260413 /en/?ai=8.0 301
 /version/8020260413/* /en/?ai=8.0 301
 /version/7020241210 /en/?ai=7.0 301
